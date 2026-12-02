@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Download, FileText, FileSpreadsheet, Building2, ShieldCheck, AlertTriangle, Users, CalendarClock } from "lucide-react";
@@ -8,7 +8,15 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 
-type ReportType = "registered" | "accredited" | "noncompliant" | "students" | "inspections";
+type ReportType =
+  | "registered"
+  | "accredited"
+  | "accreditation-statuses"
+  | "noncompliant"
+  | "students"
+  | "property-tenants"
+  | "inspections";
+type PropertyOption = { id: string; name: string };
 
 const REPORTS = [
   {
@@ -28,6 +36,14 @@ const REPORTS = [
     bg: "bg-emerald-50",
   },
   {
+    type: "accreditation-statuses" as ReportType,
+    title: "Accredited, Ongoing, Rejected & On-hold Properties",
+    description: "One combined list of properties grouped by their accreditation status.",
+    icon: ShieldCheck,
+    color: "text-violet-500",
+    bg: "bg-violet-50",
+  },
+  {
     type: "noncompliant" as ReportType,
     title: "Non-Compliant Properties",
     description: "Properties flagged with warnings or non-compliant accreditation status.",
@@ -44,6 +60,14 @@ const REPORTS = [
     bg: "bg-brand/10",
   },
   {
+    type: "property-tenants" as ReportType,
+    title: "Tenants by Property",
+    description: "Generate an active tenant list for a selected property.",
+    icon: Users,
+    color: "text-indigo-500",
+    bg: "bg-indigo-50",
+  },
+  {
     type: "inspections" as ReportType,
     title: "Scheduled Inspections",
     description: "List of properties currently scheduled for upcoming OSA inspections.",
@@ -56,10 +80,37 @@ const REPORTS = [
 export default function GenerateReportsPage() {
   const [loadingType, setLoadingType] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [properties, setProperties] = useState<PropertyOption[]>([]);
+  const [selectedPropertyId, setSelectedPropertyId] = useState("");
+  const [loadingProperties, setLoadingProperties] = useState(true);
 
-  const fetchReportData = async (type: ReportType) => {
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch("/api/osa/reports?type=tenant-properties", {
+          credentials: "include",
+        });
+        const json = (await res.json()) as {
+          properties?: PropertyOption[];
+          error?: string;
+        };
+        if (!res.ok) throw new Error(json.error || "Failed to load properties");
+        setProperties(json.properties ?? []);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to load properties");
+      } finally {
+        setLoadingProperties(false);
+      }
+    })();
+  }, []);
+
+  const fetchReportData = async (type: ReportType, propertyId?: string) => {
     try {
-      const res = await fetch(`/api/osa/reports?type=${type}`);
+      const query = new URLSearchParams({ type });
+      if (propertyId) query.set("propertyId", propertyId);
+      const res = await fetch(`/api/osa/reports?${query.toString()}`, {
+        credentials: "include",
+      });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to fetch report data");
       return json.data as Record<string, string | number>[];
@@ -69,31 +120,41 @@ export default function GenerateReportsPage() {
     }
   };
 
-  const generatePDF = async (report: typeof REPORTS[0]) => {
+  const generatePDF = async (report: typeof REPORTS[number]) => {
+    const property = properties.find((item) => item.id === selectedPropertyId);
+    const title =
+      report.type === "property-tenants" && property
+        ? `${report.title} - ${property.name}`
+        : report.title;
     setLoadingType(`pdf-${report.type}`);
     setError(null);
-    const data = await fetchReportData(report.type);
+    const data = await fetchReportData(
+      report.type,
+      report.type === "property-tenants" ? selectedPropertyId : undefined
+    );
     setLoadingType(null);
     
     if (!data || data.length === 0) {
-      setError(`No data available for ${report.title}`);
+      setError(`No data available for ${title}`);
       return;
     }
 
     const doc = new jsPDF();
     doc.setFontSize(18);
-    doc.text(`OSA Report: ${report.title}`, 14, 22);
+    const headingLines = doc.splitTextToSize(`OSA Report: ${title}`, 180);
+    doc.text(headingLines, 14, 22);
     
     doc.setFontSize(11);
     doc.setTextColor(100);
-    doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 30);
-    doc.text(`Total Records: ${data.length}`, 14, 36);
+    const detailsY = 30 + (headingLines.length - 1) * 7;
+    doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, detailsY);
+    doc.text(`Total Records: ${data.length}`, 14, detailsY + 6);
 
     const headers = Object.keys(data[0]);
     const body = data.map(row => headers.map(key => String(row[key] || "")));
 
     autoTable(doc, {
-      startY: 45,
+      startY: detailsY + 15,
       head: [headers],
       body: body,
       theme: "grid",
@@ -101,17 +162,25 @@ export default function GenerateReportsPage() {
       styles: { fontSize: 9 },
     });
 
-    doc.save(`OSA_${report.title.replace(/\s+/g, '_')}_${new Date().toISOString().split("T")[0]}.pdf`);
+    doc.save(`OSA_${title.replace(/\s+/g, '_')}_${new Date().toISOString().split("T")[0]}.pdf`);
   };
 
-  const generateExcel = async (report: typeof REPORTS[0]) => {
+  const generateExcel = async (report: typeof REPORTS[number]) => {
+    const property = properties.find((item) => item.id === selectedPropertyId);
+    const title =
+      report.type === "property-tenants" && property
+        ? `${report.title} - ${property.name}`
+        : report.title;
     setLoadingType(`excel-${report.type}`);
     setError(null);
-    const data = await fetchReportData(report.type);
+    const data = await fetchReportData(
+      report.type,
+      report.type === "property-tenants" ? selectedPropertyId : undefined
+    );
     setLoadingType(null);
 
     if (!data || data.length === 0) {
-      setError(`No data available for ${report.title}`);
+      setError(`No data available for ${title}`);
       return;
     }
 
@@ -123,7 +192,7 @@ export default function GenerateReportsPage() {
     ws['!cols'] = cols;
 
     XLSX.utils.book_append_sheet(wb, ws, "Report Data");
-    XLSX.writeFile(wb, `OSA_${report.title.replace(/\s+/g, '_')}_${new Date().toISOString().split("T")[0]}.xlsx`);
+    XLSX.writeFile(wb, `OSA_${title.replace(/\s+/g, '_')}_${new Date().toISOString().split("T")[0]}.xlsx`);
   };
 
   return (
@@ -161,12 +230,43 @@ export default function GenerateReportsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="mt-auto pt-0">
+                {report.type === "property-tenants" ? (
+                  <label className="mb-3 block space-y-1">
+                    <span className="text-xs font-medium text-slate-700">
+                      Property
+                    </span>
+                    <select
+                      className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      value={selectedPropertyId}
+                      onChange={(event) =>
+                        setSelectedPropertyId(event.target.value)
+                      }
+                      disabled={loadingProperties}
+                    >
+                      <option value="">
+                        {loadingProperties
+                          ? "Loading properties..."
+                          : "Select a property"}
+                      </option>
+                      {properties.map((property) => (
+                        <option key={property.id} value={property.id}>
+                          {property.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
                 <div className="flex gap-2">
                   <Button 
                     onClick={() => void generateExcel(report)} 
                     variant="outline" 
                     className="flex-1 gap-2 bg-green-50/50 hover:bg-green-100 hover:text-green-700 border-green-200"
-                    disabled={isExcelLoading || isPdfLoading}
+                    disabled={
+                      isExcelLoading ||
+                      isPdfLoading ||
+                      (report.type === "property-tenants" &&
+                        (!selectedPropertyId || loadingProperties))
+                    }
                   >
                     <FileSpreadsheet className="h-4 w-4 text-green-600" />
                     {isExcelLoading ? "Wait..." : "Excel"}
@@ -174,7 +274,12 @@ export default function GenerateReportsPage() {
                   <Button 
                     onClick={() => void generatePDF(report)} 
                     className="flex-1 gap-2"
-                    disabled={isPdfLoading || isExcelLoading}
+                    disabled={
+                      isPdfLoading ||
+                      isExcelLoading ||
+                      (report.type === "property-tenants" &&
+                        (!selectedPropertyId || loadingProperties))
+                    }
                   >
                     <FileText className="h-4 w-4" />
                     {isPdfLoading ? "Wait..." : "PDF"}

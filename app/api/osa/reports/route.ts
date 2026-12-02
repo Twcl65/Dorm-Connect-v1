@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from "next/server";
 import { getPool } from "@/lib/db";
 import { requireOsaAdmin } from "@/lib/require-osa";
+import { expireAccreditationsIfNeeded } from "@/lib/accreditation-expiry";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ data: rows });
     }
 
+    if (type === "tenant-properties") {
+      const { rows } = await pool.query<{ id: string; name: string }>(
+        `SELECT id, name
+         FROM public.landlord_properties
+         ORDER BY name ASC`
+      );
+      return NextResponse.json({ properties: rows });
+    }
+
     if (type === "accredited") {
       const { rows } = await pool.query(
         `SELECT p.name as "PropertyName", p.property_type as "Type", u.full_name as "OwnerName", p.address as "Address", a.accreditation_expires_at::date::text as "ExpiryDate"
@@ -33,6 +43,55 @@ export async function GET(req: NextRequest) {
          LEFT JOIN public.boarding_house_app_users u ON p.owner_user_id = u.id
          WHERE a.status = 'Approved'
          ORDER BY p.name ASC`
+      );
+      return NextResponse.json({ data: rows });
+    }
+
+    if (type === "accreditation-statuses") {
+      await expireAccreditationsIfNeeded(pool);
+      const { rows } = await pool.query(
+        `SELECT CASE
+                  WHEN a.status = 'Approved' THEN 'Accredited'
+                  WHEN a.status IN (
+                    'Pending',
+                    'Renewing',
+                    'Scheduled for Inspection',
+                    'Recommended for Approval'
+                  ) THEN 'Ongoing'
+                  WHEN a.status = 'Rejected' THEN 'Rejected'
+                  WHEN a.status = 'Hold' THEN 'On Hold'
+                END AS "Category",
+                COALESCE(p.name, a.dorm_name) AS "PropertyName",
+                a.status AS "ApplicationStatus",
+                u.full_name AS "OwnerName",
+                COALESCE(p.address, a.address) AS "Address",
+                a.submitted_at::date::text AS "SubmittedDate",
+                a.accreditation_expires_at::date::text AS "AccreditationExpires"
+         FROM public.landlord_accreditation_requests a
+         LEFT JOIN public.landlord_properties p ON a.property_id = p.id
+         JOIN public.boarding_house_app_users u ON a.owner_user_id = u.id
+         WHERE a.status IN (
+           'Approved',
+           'Pending',
+           'Renewing',
+           'Scheduled for Inspection',
+           'Recommended for Approval',
+           'Rejected',
+           'Hold'
+         )
+         ORDER BY CASE
+                    WHEN a.status = 'Approved' THEN 1
+                    WHEN a.status IN (
+                      'Pending',
+                      'Renewing',
+                      'Scheduled for Inspection',
+                      'Recommended for Approval'
+                    ) THEN 2
+                    WHEN a.status = 'Rejected' THEN 3
+                    WHEN a.status = 'Hold' THEN 4
+                  END,
+                  COALESCE(p.name, a.dorm_name) ASC,
+                  a.submitted_at DESC`
       );
       return NextResponse.json({ data: rows });
     }
@@ -56,6 +115,38 @@ export async function GET(req: NextRequest) {
          JOIN public.landlord_rooms r ON l.room_id = r.id
          WHERE l.lease_end >= CURRENT_DATE
          ORDER BY l.tenant_name ASC`
+      );
+      return NextResponse.json({ data: rows });
+    }
+
+    if (type === "property-tenants") {
+      const propertyId = req.nextUrl.searchParams.get("propertyId");
+      if (
+        !propertyId ||
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(propertyId)
+      ) {
+        return NextResponse.json(
+          { error: "Select a valid property." },
+          { status: 400 }
+        );
+      }
+
+      const { rows } = await pool.query(
+        `SELECT l.tenant_name as "TenantName",
+                p.name as "PropertyName",
+                r.room_no as "RoomNo",
+                l.lease_start::date::text as "LeaseStart",
+                l.lease_end::date::text as "LeaseEnd",
+                l.payment_status as "PaymentStatus"
+         FROM public.landlord_tenant_leases l
+         JOIN public.landlord_properties p ON l.property_id = p.id
+         JOIN public.landlord_rooms r ON l.room_id = r.id
+         WHERE l.property_id = $1::uuid
+           AND l.lease_start <= CURRENT_DATE
+           AND l.lease_end >= CURRENT_DATE
+           AND COALESCE(l.payment_status, '') <> 'Completed'
+         ORDER BY l.tenant_name ASC, r.room_no ASC`,
+        [propertyId]
       );
       return NextResponse.json({ data: rows });
     }
