@@ -117,9 +117,9 @@ export function ReservationDetailModal({
               setSaving(true);
               try {
                 await apiRequest(`/api/student/reservations/${reservation.id}`, {
-                  method: "PATCH",
+                  method: "POST",
                   token,
-                  body: { leaseEnd: moveOutDate },
+                  body: { moveOutDate },
                 });
                 setTerminateOpen(false);
                 onChanged();
@@ -179,7 +179,9 @@ export function ReservationDetailModal({
     );
   };
 
-  const minMoveOut = new Date();
+  const minMoveOut = new Date(
+    `${reservation.moveInDate.slice(0, 10)}T12:00:00`
+  );
   const maxMoveOut = reservation.leaseEndDate
     ? new Date(`${reservation.leaseEndDate}T12:00:00`)
     : undefined;

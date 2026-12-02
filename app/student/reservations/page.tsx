@@ -566,7 +566,29 @@ export default function StudentReservationsPage() {
                                         onClick={() => {
                                           setOpenMenuId(null);
                                           setSelectedReservation(res);
-                                          setTerminateDate(new Date().toISOString().slice(0, 10));
+                                          const today = new Date()
+                                            .toISOString()
+                                            .slice(0, 10);
+                                          const startDate = res.moveInDate.slice(
+                                            0,
+                                            10
+                                          );
+                                          const endDate =
+                                            res.leaseEndDate?.slice(0, 10);
+                                          let defaultDate =
+                                            today < startDate ? startDate : today;
+                                          if (endDate && defaultDate >= endDate) {
+                                            const lastAllowed = new Date(
+                                              `${endDate}T12:00:00`
+                                            );
+                                            lastAllowed.setDate(
+                                              lastAllowed.getDate() - 1
+                                            );
+                                            defaultDate = lastAllowed
+                                              .toISOString()
+                                              .slice(0, 10);
+                                          }
+                                          setTerminateDate(defaultDate);
                                           setShowTerminateDialog(true);
                                         }}
                                       >
@@ -1318,8 +1340,7 @@ export default function StudentReservationsPage() {
             <CardHeader className="border-b pb-2">
               <CardTitle className="text-base">End stay early</CardTitle>
               <p className="text-xs text-muted-foreground">
-                Choose a new lease end date on or after today, before the
-                current end date.
+                Choose a move-out date within your lease period.
               </p>
             </CardHeader>
             <CardContent className="space-y-3 pt-3 text-xs">

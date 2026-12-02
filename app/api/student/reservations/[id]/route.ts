@@ -11,6 +11,12 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: { id: string } };
 
+function isValidDateOnly(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export async function PATCH(req: Request, context: Ctx) {
   const session = await requireStudent();
   if (!session) {
@@ -74,8 +80,6 @@ export async function PATCH(req: Request, context: Ctx) {
         );
       }
       const nextEnd = body.leaseEnd.slice(0, 10);
-      const today = new Date();
-      const todayStr = today.toISOString().slice(0, 10);
       const start = row.lease_start.slice(0, 10);
       const currentEnd = row.lease_end.slice(0, 10);
 
@@ -128,11 +132,15 @@ export async function PATCH(req: Request, context: Ctx) {
         invalidateLandlordUser(row.owner_user_id);
         return NextResponse.json({ ok: true, pending: true });
       } else {
-        if (nextEnd < todayStr || nextEnd <= start || nextEnd >= currentEnd) {
+        if (
+          !isValidDateOnly(nextEnd) ||
+          nextEnd < start ||
+          nextEnd >= currentEnd
+        ) {
           return NextResponse.json(
             {
               error:
-                "Move-out date must be today or later, after move-in, and before the current last day of stay.",
+                "Move-out date must be within your lease period.",
             },
             { status: 400 }
           );
@@ -284,29 +292,21 @@ export async function POST(
 
     const moveOutDate =
       (body.moveOutDate?.trim()?.slice(0, 10) ?? row.lease_end.slice(0, 10));
-    const today = new Date();
-    const moveOut = new Date(`${moveOutDate}T00:00:00`);
-    const leaseStart = new Date(`${row.lease_start.slice(0, 10)}T00:00:00`);
-    const currentEnd = new Date(`${row.lease_end.slice(0, 10)}T00:00:00`);
-    if (isNaN(moveOut.getTime())) {
+    if (!isValidDateOnly(moveOutDate)) {
       return NextResponse.json(
         { error: "Invalid move-out date." },
         { status: 400 }
       );
     }
-    if (moveOut.getTime() < new Date(`${today.toISOString().slice(0, 10)}T00:00:00`).getTime()) {
+    const leaseStart = row.lease_start.slice(0, 10);
+    const currentEnd = row.lease_end.slice(0, 10);
+    if (moveOutDate < leaseStart) {
       return NextResponse.json(
-        { error: "Move-out date must be today or later." },
+        { error: "Move-out date must be on or after your move-in date." },
         { status: 400 }
       );
     }
-    if (moveOut.getTime() <= leaseStart.getTime()) {
-      return NextResponse.json(
-        { error: "Move-out date must be after your move-in date." },
-        { status: 400 }
-      );
-    }
-    if (moveOut.getTime() >= currentEnd.getTime()) {
+    if (moveOutDate >= currentEnd) {
       return NextResponse.json(
         { error: "Move-out date must be before your current lease end date." },
         { status: 400 }
