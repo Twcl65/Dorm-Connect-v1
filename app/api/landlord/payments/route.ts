@@ -118,12 +118,15 @@ export async function GET() {
       student_user_id: string;
       schedule_month_number: number | null;
       lease_start: string | null;
+      description: string | null;
+      allocation_for_payment_id: string | null;
     }>(
       `SELECT pay.id, pay.created_at, r.room_no, prop.name AS property_name,
               stu.full_name AS payer_name, pay.amount::text, pay.method, pay.status,
               pay.receipt_url, pay.proof_image_url, pay.paid_at, pay.confirmed_at,
               pay.reservation_id, pay.student_user_id,
-              pay.schedule_month_number, s.lease_start::text AS lease_start
+              pay.schedule_month_number, s.lease_start::text AS lease_start,
+              pay.description, pay.allocation_for_payment_id
        FROM public.student_payment_records pay
        JOIN public.student_dorm_reservations s ON s.id = pay.reservation_id
        JOIN public.boarding_house_app_users stu ON stu.id = pay.student_user_id
@@ -204,9 +207,15 @@ export async function GET() {
     const studentRows = fromStudents.map((x) => {
       const st = mapStudentPayStatus(x.status);
       const m = normalizeStudentMethod(x.method);
+      const isFirstMonthAllocation = x.allocation_for_payment_id !== null;
+      const monthLabel = getScheduleMonthLabel(
+        x.lease_start,
+        x.schedule_month_number
+      );
       return {
         id: x.id,
         source: "student" as const,
+        isFirstMonthAllocation,
         roomNo: x.room_no ?? "—",
         propertyName: x.property_name ?? undefined,
         name: x.payer_name,
@@ -221,10 +230,14 @@ export async function GET() {
           : new Date(x.created_at).toISOString().slice(0, 10),
         paidAt: x.paid_at?.toLocaleDateString(),
         confirmedAt: x.confirmed_at?.toLocaleString(),
-        periodLabel: getScheduleMonthLabel(x.lease_start, x.schedule_month_number) ?? monthYearLabel(
-          x.paid_at ? new Date(x.paid_at).toISOString().slice(0, 10) : null,
-          x.created_at
-        ),
+        periodLabel: isFirstMonthAllocation
+          ? `First month rent · ${monthLabel ?? "Month 1"}`
+          : monthLabel ??
+            monthYearLabel(
+              x.paid_at ? new Date(x.paid_at).toISOString().slice(0, 10) : null,
+              x.created_at
+            ),
+        description: x.description ?? undefined,
         createdAt: x.created_at.toISOString(),
         reservationId: x.reservation_id,
         studentUserId: x.student_user_id,

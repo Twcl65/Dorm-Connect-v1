@@ -76,8 +76,9 @@ export function PaymentReceiptCard({
           ))}
           <Text style={styles.lineHint}>
             Initial move-in total: first month&apos;s rent, one month advance
-            (applied to your first month), and a one-month security deposit held
-            until the lease ends, subject to your agreement with the landlord.
+            (held as a balance until applied to a rent month), and a one-month
+            security deposit held until the lease ends, subject to your agreement
+            with the landlord.
           </Text>
         </View>
       ) : null}

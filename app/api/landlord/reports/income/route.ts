@@ -101,6 +101,7 @@ export async function GET(req: Request) {
        JOIN public.landlord_rooms r ON r.id = s.room_id
        JOIN public.landlord_properties p ON p.id = r.property_id
        WHERE r.owner_user_id = $1::uuid
+         AND pay.allocation_for_payment_id IS NULL
        ORDER BY pay.created_at DESC`,
       [ownerId]
     );

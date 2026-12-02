@@ -309,6 +309,114 @@ export function isInitialMoveInPayment(
   return amount >= expected - 0.01;
 }
 
+export async function syncInitialRentAllocation(
+  pool: Pool,
+  payment: {
+    paymentId: string;
+    studentUserId: string;
+    reservationId: string | null;
+    createdAt: Date;
+    amount: number;
+    monthlyRent: number;
+    method: string;
+    status: "Paid" | "Pending" | "Failed";
+    paidAt: string | null;
+    receiptUrl: string | null;
+    proofImageUrl: string | null;
+    scheduleMonthNumber: number | null;
+  }
+): Promise<void> {
+  const isInitialBundle =
+    payment.reservationId != null &&
+    payment.scheduleMonthNumber == null &&
+    isInitialMoveInPayment(payment.amount, payment.monthlyRent);
+
+  if (!isInitialBundle || !payment.reservationId) {
+    await pool.query(
+      `DELETE FROM public.student_payment_records
+       WHERE allocation_for_payment_id = $1::uuid`,
+      [payment.paymentId]
+    );
+    return;
+  }
+
+  if (payment.status !== "Paid") {
+    await pool.query(
+      `UPDATE public.student_payment_records
+       SET status = $1, paid_at = $2::timestamptz
+       WHERE allocation_for_payment_id = $3::uuid`,
+      [payment.status, payment.paidAt, payment.paymentId]
+    );
+    return;
+  }
+
+  const { rows: previousRentPayments } = await pool.query<{
+    exists: boolean;
+  }>(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM public.student_payment_records previous
+       WHERE previous.reservation_id = $1::uuid
+         AND previous.id <> $2::uuid
+         AND previous.status = 'Paid'
+         AND previous.allocation_for_payment_id IS NULL
+         AND previous.amount >= $3::numeric - 0.01
+         AND (
+           previous.created_at < $4::timestamptz
+           OR (
+             previous.created_at = $4::timestamptz
+             AND previous.id < $2::uuid
+           )
+         )
+     ) AS exists`,
+    [
+      payment.reservationId,
+      payment.paymentId,
+      payment.monthlyRent,
+      payment.createdAt,
+    ]
+  );
+
+  if (previousRentPayments[0]?.exists) {
+    await pool.query(
+      `UPDATE public.student_payment_records
+       SET status = 'Paid', paid_at = $1::timestamptz
+       WHERE allocation_for_payment_id = $2::uuid`,
+      [payment.paidAt, payment.paymentId]
+    );
+    return;
+  }
+
+  await pool.query(
+    `INSERT INTO public.student_payment_records
+      (student_user_id, reservation_id, amount, method, status, paid_at,
+       receipt_url, proof_image_url, description, schedule_month_number,
+       allocation_for_payment_id)
+     VALUES ($1::uuid, $2::uuid, $3, $4, 'Paid', $5::timestamptz,
+             $6, $7, $8, 1, $9::uuid)
+     ON CONFLICT (allocation_for_payment_id)
+       WHERE allocation_for_payment_id IS NOT NULL
+     DO UPDATE SET amount = EXCLUDED.amount,
+                   method = EXCLUDED.method,
+                   status = EXCLUDED.status,
+                   paid_at = EXCLUDED.paid_at,
+                   receipt_url = EXCLUDED.receipt_url,
+                   proof_image_url = EXCLUDED.proof_image_url,
+                   description = EXCLUDED.description`,
+    [
+      payment.studentUserId,
+      payment.reservationId,
+      payment.monthlyRent,
+      payment.method,
+      payment.paidAt,
+      payment.receiptUrl,
+      payment.proofImageUrl,
+      "First month rent allocated from the confirmed initial move-in payment.",
+      payment.paymentId,
+    ]
+  );
+}
+
 type PaidPaymentRow = { amount: number; paidOn: string | null; scheduleMonthNumber?: number | null };
 
 type CreditPaymentRow = {
@@ -626,6 +734,62 @@ async function syncScheduleFromCashPaymentsByMonth(
   });
   if (schedule.length === 0) return;
 
+  const initialPaymentDates = new Set(
+    payments
+      .filter((payment) =>
+        isInitialMoveInPayment(payment.amount, monthlyRent)
+      )
+      .map((payment) => payment.paidOn)
+      .filter((paidOn): paidOn is string => Boolean(paidOn))
+  );
+  if (initialPaymentDates.size > 0) {
+    const credits = await fetchCreditPaymentsForTarget(pool, target);
+    let correctedStaleMoveInMonths = false;
+    for (const month of schedule) {
+      if (
+        month.monthNumber === 1 ||
+        month.status !== "Paid" ||
+        !month.paidDate ||
+        !initialPaymentDates.has(month.paidDate)
+      ) {
+        continue;
+      }
+
+      const hasCashPayment = payments.some((payment) => {
+        if (
+          isInitialMoveInPayment(payment.amount, monthlyRent) ||
+          payment.amount < monthlyRent - 0.01
+        ) {
+          return false;
+        }
+        const paymentMonth =
+          payment.scheduleMonthNumber ??
+          matchScheduleMonthByPaidOn(schedule, payment.paidOn)?.monthNumber;
+        return paymentMonth === month.monthNumber;
+      });
+      const hasCreditPayment = credits.some(
+        (credit) => credit.monthNumber === month.monthNumber
+      );
+      if (!hasCashPayment && !hasCreditPayment) {
+        await setScheduleMonthStatus(pool, {
+          reservationId: target.reservationId,
+          leaseId: target.leaseId,
+          monthNumber: month.monthNumber,
+          status: "Not Yet Paid",
+        });
+        correctedStaleMoveInMonths = true;
+      }
+    }
+
+    if (correctedStaleMoveInMonths) {
+      const refreshed = await fetchMonthlySchedule(pool, {
+        reservationId: target.reservationId ?? undefined,
+        leaseId: target.leaseId ?? undefined,
+      });
+      schedule.splice(0, schedule.length, ...refreshed);
+    }
+  }
+
   const paidMonthNumbers = new Set(
     schedule.filter((m) => m.status === "Paid").map((m) => m.monthNumber)
   );
@@ -633,6 +797,7 @@ async function syncScheduleFromCashPaymentsByMonth(
   // First apply payments with explicit scheduleMonthNumber
   for (const p of payments) {
     if (p.scheduleMonthNumber != null) {
+      if (isInitialMoveInPayment(p.amount, monthlyRent)) continue;
       const month = schedule.find((m) => m.monthNumber === p.scheduleMonthNumber);
       if (month && !paidMonthNumbers.has(p.scheduleMonthNumber)) {
         try {
@@ -652,9 +817,6 @@ async function syncScheduleFromCashPaymentsByMonth(
   }
 
   for (const payment of payments) {
-    // Skip payments that had explicit month number and were already processed above
-    if (payment.scheduleMonthNumber != null) continue;
-
     if (isInitialMoveInPayment(payment.amount, monthlyRent)) {
       const month1 = schedule.find((m) => m.monthNumber === 1);
       if (month1 && !paidMonthNumbers.has(1)) {
@@ -673,6 +835,9 @@ async function syncScheduleFromCashPaymentsByMonth(
       }
       continue;
     }
+
+    // Skip payments that had explicit month number and were already processed above
+    if (payment.scheduleMonthNumber != null) continue;
 
     if (payment.amount < monthlyRent - 0.01) continue;
 
@@ -736,7 +901,9 @@ async function syncScheduleFromCashPaymentsByMonth(
     }>(
       `SELECT amount::text, paid_at, created_at, schedule_month_number
        FROM public.student_payment_records
-       WHERE reservation_id = $1::uuid AND status = 'Paid'
+       WHERE reservation_id = $1::uuid
+         AND status = 'Paid'
+         AND allocation_for_payment_id IS NULL
        ORDER BY COALESCE(paid_at, created_at) ASC`,
       [target.reservationId]
     );
@@ -1034,11 +1201,10 @@ export async function applyRecordedPaymentToSchedule(
   const isMoveIn = isInitialMoveInPayment(opts.amount, monthlyRent);
   if (!isMoveIn && opts.amount < monthlyRent - 0.01) return;
 
-  const monthNumber = opts.scheduleMonthNumber ?? await resolveScheduleMonthFromPaidOn(
-    pool,
-    reconcileOpts,
-    paidOn
-  );
+  const monthNumber = isMoveIn
+    ? 1
+    : opts.scheduleMonthNumber ??
+      (await resolveScheduleMonthFromPaidOn(pool, reconcileOpts, paidOn));
   if (monthNumber == null) {
     if (isMoveIn) {
       await setScheduleMonthStatus(pool, {

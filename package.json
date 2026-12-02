@@ -28,6 +28,7 @@
     "db:migrate:payment-confirmation": "node scripts/apply-sql-migration.cjs db/migrations/042_payment_confirmation_timestamps.sql",
     "db:migrate:reservation-partner-gender": "node scripts/apply-sql-migration.cjs db/migrations/043_student_reservation_partner_gender.sql",
     "db:migrate:student-contact-phone": "node scripts/apply-sql-migration.cjs db/migrations/044_student_contact_phone.sql",
+    "db:migrate:initial-rent-allocation": "node scripts/apply-sql-migration.cjs db/migrations/045_initial_rent_payment_allocation.sql",
     "db:migrate:osa-tenant-reports-reply": "node scripts/apply-sql-migration.cjs db/migrations/023_osa_tenant_reports_reply.sql",
     "db:migrate:osa-tenant-report-acknowledged": "node scripts/apply-sql-migration.cjs db/migrations/039_osa_tenant_report_acknowledged.sql",
     "db:migrate:staff-role": "node scripts/apply-sql-migration.cjs db/migrations/033_staff_role.sql"

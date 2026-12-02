@@ -1099,7 +1099,10 @@ export default function StudentReservationsPage() {
                   </div>
                   <hr className="my-2 border-slate-200" />
                   <ul className="space-y-1 text-[0.7rem] text-slate-700">
-                    <li>Advance applies to your first month&apos;s rent.</li>
+                    <li>
+                      Advance is held as a balance until the landlord applies
+                      it to a rent month.
+                    </li>
                     <li>
                       Security deposit is refundable when the lease ends if terms
                       are met.

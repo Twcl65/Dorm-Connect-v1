@@ -291,6 +291,7 @@ export type PaymentRow = {
   entrySource?: "manual" | "advance" | "deposit";
   channelLabel?: string;
   description?: string;
+  isFirstMonthAllocation?: boolean;
   referenceNo?: string;
   receiptUrl?: string;
   proofImageUrl?: string;
@@ -569,6 +570,8 @@ export type LandlordPayment = {
   paidAt?: string;
   confirmedAt?: string;
   periodLabel?: string;
+  isFirstMonthAllocation?: boolean;
+  description?: string;
   createdAt: string;
   tenantLeaseId?: string;
   studentUserId?: string;

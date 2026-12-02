@@ -164,6 +164,11 @@ export default function TenantPaymentsScreen() {
             <Text style={styles.meta}>
               {item.method} · {item.periodLabel ?? item.date ?? "—"}
             </Text>
+            {item.isFirstMonthAllocation ? (
+              <Text style={styles.meta}>
+                First month rent allocated from the initial payment
+              </Text>
+            ) : null}
             <Text style={styles.meta}>
               {item.propertyName ? `${item.propertyName} · ` : ""}
               Room {item.roomNo}

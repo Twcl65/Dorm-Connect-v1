@@ -5,6 +5,7 @@ import {
   applyRecordedPaymentToSchedule,
   resolveLeaseIdForRoom,
   resolveReservationIdForPaymentContext,
+  syncInitialRentAllocation,
 } from "@/lib/payment-schedule";
 import { requireOwner } from "@/lib/require-owner";
 
@@ -143,13 +144,21 @@ export async function PATCH(req: Request, context: Ctx) {
       student_user_id: string;
       amount: string;
       method: string;
-      status: string;
+      status: "Paid" | "Pending" | "Failed";
       receipt_url: string | null;
+      proof_image_url: string | null;
       paid_at: string | null;
       reservation_id: string | null;
+      monthly_rent: string | null;
+      schedule_month_number: number | null;
+      created_at: Date;
+      allocation_for_payment_id: string | null;
     }>(
       `SELECT pay.student_user_id, pay.amount::text, pay.method, pay.status,
-              pay.receipt_url, pay.paid_at::text, pay.reservation_id
+              pay.receipt_url, pay.proof_image_url, pay.paid_at::text,
+              pay.reservation_id, pay.schedule_month_number, pay.created_at,
+              pay.allocation_for_payment_id,
+              s.monthly_rent::text AS monthly_rent
        FROM public.student_payment_records pay
        JOIN public.student_dorm_reservations s ON s.id = pay.reservation_id
        JOIN public.landlord_rooms r ON r.id = s.room_id
@@ -162,6 +171,12 @@ export async function PATCH(req: Request, context: Ctx) {
     }
 
     const sc = stuCur[0];
+    if (sc.allocation_for_payment_id) {
+      return NextResponse.json(
+        { error: "First-month rent allocation transactions follow their original payment." },
+        { status: 409 }
+      );
+    }
     let stuStatus = sc.status;
     // Map Overdue → Failed for student payments
     if (body.status === "Paid") stuStatus = "Paid";
@@ -175,6 +190,10 @@ export async function PATCH(req: Request, context: Ctx) {
       body.paidOn !== undefined
         ? body.paidOn.slice(0, 10) || null
         : sc.paid_at?.slice(0, 10) ?? null;
+    const paidAtForUpdate =
+      stuStatus === "Paid"
+        ? stuPaidAt ?? sc.created_at.toISOString().slice(0, 10)
+        : stuPaidAt;
 
     await pool.query(
       `UPDATE public.student_payment_records SET
@@ -184,8 +203,32 @@ export async function PATCH(req: Request, context: Ctx) {
         paid_at = $4::timestamptz,
         receipt_url = $5
        WHERE id = $6::uuid`,
-      [stuAmount, stuMethod, stuStatus, stuPaidAt, sc.receipt_url, id]
+      [stuAmount, stuMethod, stuStatus, paidAtForUpdate, sc.receipt_url, id]
     );
+
+    await syncInitialRentAllocation(pool, {
+      paymentId: id,
+      studentUserId: sc.student_user_id,
+      reservationId: sc.reservation_id,
+      createdAt: sc.created_at,
+      amount: stuAmount,
+      monthlyRent: Number(sc.monthly_rent) || 0,
+      method: stuMethod,
+      status: stuStatus,
+      paidAt: paidAtForUpdate,
+      receiptUrl: sc.receipt_url,
+      proofImageUrl: sc.proof_image_url,
+      scheduleMonthNumber: sc.schedule_month_number,
+    });
+
+    if (stuStatus === "Paid" && sc.reservation_id) {
+      await applyRecordedPaymentToSchedule(pool, {
+        reservationId: sc.reservation_id,
+        amount: stuAmount,
+        paidOn: paidAtForUpdate,
+        scheduleMonthNumber: sc.schedule_month_number,
+      });
+    }
 
     await landlordLog(pool, ownerId, `Updated payment ${sc.status}`);
     return NextResponse.json({ ok: true });

@@ -103,11 +103,12 @@ export async function GET() {
       room_image_urls: unknown;
       acc_dorm_name: string | null;
       schedule_month_number: number | null;
+      allocation_for_payment_id: string | null;
     }>(
       `SELECT pay.id, pay.amount::text, pay.method, pay.status, pay.created_at, pay.paid_at,
               pay.confirmed_at,
               pay.receipt_url, pay.proof_image_url, pay.description, pay.reservation_id,
-              pay.schedule_month_number,
+              pay.schedule_month_number, pay.allocation_for_payment_id,
               p.name AS property_name, r.room_no,
               s.lease_start::text AS lease_start, s.lease_end::text AS lease_end,
               s.monthly_rent::text AS monthly_rent,
@@ -224,6 +225,8 @@ export async function GET() {
         getMonthLabelWithLeaseFallback(x.lease_start, x.schedule_month_number, x.created_at?.toISOString?.() ?? null) ??
         getScheduleMonthLabel(x.lease_start, x.schedule_month_number) ??
         undefined;
+      const isFirstMonthAllocation = x.allocation_for_payment_id !== null;
+      const firstMonthLabel = getScheduleMonthLabel(x.lease_start, 1) ?? "Month 1";
       const months =
         x.lease_start && x.lease_end
           ? Math.max(
@@ -260,8 +263,14 @@ export async function GET() {
       return {
         id: x.id,
         source: "student_app" as const,
-        channelLabel: "Student app",
-        description: x.description?.trim() || undefined,
+        channelLabel: isFirstMonthAllocation
+          ? "First month rent"
+          : "Student app",
+        description:
+          x.description?.trim() ||
+          (isFirstMonthAllocation
+            ? "Allocated from the confirmed initial move-in payment."
+            : undefined),
         dormName,
         roomNo: x.room_no ?? "—",
         amount: Number(x.amount),
@@ -285,9 +294,14 @@ export async function GET() {
           ? new Date(x.paid_at).toLocaleString()
           : undefined,
         confirmedAt: x.confirmed_at?.toLocaleString(),
-        leasePeriod,
+        leasePeriod: isFirstMonthAllocation
+          ? `First month rent · ${firstMonthLabel}`
+          : leasePeriod,
         scheduleMonthNumber: x.schedule_month_number ?? undefined,
-        leaseMonthLabel: getScheduleMonthLabel(x.lease_start, x.schedule_month_number) ?? undefined,
+        leaseMonthLabel: isFirstMonthAllocation
+          ? `First month rent · ${firstMonthLabel}`
+          : getScheduleMonthLabel(x.lease_start, x.schedule_month_number) ?? undefined,
+        isFirstMonthAllocation,
       };
     });
     const fromLandlord = landlordRows.map((x) => {
@@ -445,6 +459,7 @@ export async function GET() {
          WHERE reservation_id = $1::uuid
            AND student_user_id = $2::uuid
            AND schedule_month_number IS NOT NULL
+           AND allocation_for_payment_id IS NULL
          ORDER BY schedule_month_number, created_at DESC`,
         [active.id, studentId]
       );
@@ -459,7 +474,14 @@ export async function GET() {
         active.acc_dorm_name,
         "Your dorm"
       );
-      for (const m of resolveUpcomingUnpaidMonthsFromSchedule(schedule)) {
+      const scheduleWithPendingPayments = schedule.map((month) =>
+        paymentStatusByMonth.get(month.monthNumber) === "Pending"
+          ? { ...month, status: "Not Yet Paid" as const }
+          : month
+      );
+      for (const m of resolveUpcomingUnpaidMonthsFromSchedule(
+        scheduleWithPendingPayments
+      )) {
         const gcash = await getLandlordGcashForStudentReservation(
           pool,
           active.id,

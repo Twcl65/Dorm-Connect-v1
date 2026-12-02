@@ -42,7 +42,11 @@ type PaymentSource =
   | "advance_withdrawal"
   | "deposit_withdrawal";
 
-function formatPaymentSourceLabel(source?: PaymentSource): string {
+function formatPaymentSourceLabel(
+  source?: PaymentSource,
+  isFirstMonthAllocation?: boolean
+): string {
+  if (isFirstMonthAllocation) return "First month rent";
   if (source === "student") return "Student app";
   if (source === "advance") return "Advance payment";
   if (source === "deposit") return "Security deposit";
@@ -68,6 +72,8 @@ type Payment = {
   paidAt?: string;
   confirmedAt?: string;
   periodLabel?: string;
+  isFirstMonthAllocation?: boolean;
+  description?: string;
   tenantLeaseId?: string;
   reservationId?: string;
   studentUserId?: string;
@@ -373,7 +379,10 @@ export function LandlordPaymentsPanel({
     () =>
       paymentsList.filter((p) => {
         const srcLabel =
-          formatPaymentSourceLabel(p.source).toLowerCase();
+          formatPaymentSourceLabel(
+            p.source,
+            p.isFirstMonthAllocation
+          ).toLowerCase();
         const matchesSearch =
           search.trim().length === 0 ||
           p.id.toLowerCase().includes(search.toLowerCase()) ||
@@ -632,7 +641,10 @@ export function LandlordPaymentsPanel({
                     {p.id.slice(0, 8)}…
                   </TableCell>
                   <TableCell className="text-xs text-slate-600">
-                    {formatPaymentSourceLabel(p.source)}
+                    {formatPaymentSourceLabel(
+                      p.source,
+                      p.isFirstMonthAllocation
+                    )}
                   </TableCell>
                   <TableCell className="text-xs text-slate-700">
                     <p className="whitespace-nowrap">{p.periodLabel ?? "—"}</p>
@@ -1464,7 +1476,10 @@ export function LandlordPaymentsPanel({
                             {p.id.slice(0, 8)}…
                           </TableCell>
                           <TableCell className="text-xs text-slate-600">
-                            {formatPaymentSourceLabel(p.source)}
+                            {formatPaymentSourceLabel(
+                              p.source,
+                              p.isFirstMonthAllocation
+                            )}
                           </TableCell>
                           <TableCell className="text-xs text-slate-700 whitespace-nowrap">
                             <p>{p.periodLabel ?? "—"}</p>

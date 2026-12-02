@@ -46,6 +46,7 @@ type Payment = {
   leasePeriod?: string;
   scheduleMonthNumber?: number;
   leaseMonthLabel?: string;
+  isFirstMonthAllocation?: boolean;
 };
 
 type UnpaidMonth = {
@@ -61,6 +62,7 @@ type UnpaidMonth = {
   gcashPhone: string | null;
   gcashQrCodeUrl: string | null;
   landlordName: string | null;
+  paymentPending?: boolean;
 };
 
 type TabFilter = "all" | "paid" | "unpaid";
@@ -316,18 +318,24 @@ export default function StudentPaymentsPage() {
                     </p>
                     <p className="text-muted-foreground">Due {m.dueDate}</p>
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8 bg-orange-500 text-xs text-white hover:bg-orange-600"
-                    onClick={() => {
-                      setPayError(null);
-                      setProofFile(null);
-                      setPayMonth(m);
-                    }}
-                  >
-                    Pay now
-                  </Button>
+                  {m.paymentPending ? (
+                    <Button type="button" size="sm" className="h-8 text-xs" disabled>
+                      Waiting for landlord to confirm the payment
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 bg-orange-500 text-xs text-white hover:bg-orange-600"
+                      onClick={() => {
+                        setPayError(null);
+                        setProofFile(null);
+                        setPayMonth(m);
+                      }}
+                    >
+                      Pay now
+                    </Button>
+                  )}
                 </div>
               ))
             )}
