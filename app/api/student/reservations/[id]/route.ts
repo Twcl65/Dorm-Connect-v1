@@ -264,14 +264,9 @@ export async function POST(
       owner_user_id: string;
       property_name: string;
       room_no: string;
-      rent_payment_status: string;
-      advance_amount: string;
-      deposit_amount: string;
-      balance_remaining: string;
     }>(
       `SELECT s.id, s.status, s.lease_start::text, s.lease_end::text, s.room_id,
-              r.owner_user_id, p.name AS property_name, r.room_no,
-              s.rent_payment_status, s.advance_amount::text, s.deposit_amount::text, s.balance_remaining::text
+              r.owner_user_id, p.name AS property_name, r.room_no
        FROM public.student_dorm_reservations s
        JOIN public.landlord_rooms r ON r.id = s.room_id
        JOIN public.landlord_properties p ON p.id = r.property_id
@@ -283,11 +278,16 @@ export async function POST(
       return NextResponse.json({ error: "Reservation not found." }, { status: 404 });
     }
 
-    if (row.status === "MoveOut" || row.status === "TerminatePending") {
+    if (row.status === "MoveOut") {
       return NextResponse.json(
-        { error: "This stay is already ending or has already been moved out." },
+        { error: "This stay has already been moved out." },
         { status: 400 }
       );
+    }
+    if (row.status === "TerminatePending") {
+      invalidateStudentUser(studentId);
+      invalidateLandlordUser(row.owner_user_id);
+      return NextResponse.json({ ok: true, pending: true });
     }
 
     const moveOutDate =
@@ -319,41 +319,6 @@ export async function POST(
            move_out_date = $1::date,
            updated_at = now()
        WHERE id = $2::uuid`,
-      [moveOutDate, id]
-    );
-
-    await pool.query(
-      `INSERT INTO public.student_reservation_history
-        (reservation_id, student_user_id, property_id, room_id,
-         tenant_name, lease_start, lease_end, move_out_date,
-         status, rent_payment_status, advance_amount, deposit_amount,
-         balance_remaining, ended_by, ended_reason)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid,
-               $5, $6::date, $7::date, $8::date,
-               'TerminatePending', $9, $10, $11, $12, 'tenant', $13)`,
-      [
-        id,
-        studentId,
-        row.owner_user_id,
-        row.room_id,
-        row.property_name,
-        row.lease_start,
-        row.lease_end,
-        moveOutDate,
-        row.rent_payment_status,
-        Number(row.advance_amount),
-        Number(row.deposit_amount),
-        Number(row.balance_remaining),
-        `Student requested early termination on ${moveOutDate}`,
-      ]
-    );
-
-    await pool.query(
-      `UPDATE public.landlord_tenant_leases
-       SET lease_end = $1::date,
-           payment_status = 'Completed',
-           updated_at = now()
-       WHERE student_reservation_id = $2::uuid`,
       [moveOutDate, id]
     );
 
