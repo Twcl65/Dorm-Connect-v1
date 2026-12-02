@@ -70,6 +70,7 @@ export default function LandlordReservationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tenantDetailsId, setTenantDetailsId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabView>("reservations");
   const [historyItems, setHistoryItems] = useState<HistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -551,6 +552,57 @@ export default function LandlordReservationsScreen() {
               {item.rentPaymentStatus ? (
                 <Text style={styles.meta}>Rent: {item.rentPaymentStatus}</Text>
               ) : null}
+              {item.source === "student" ? (
+                <>
+                  <Button
+                    label={
+                      tenantDetailsId === item.id
+                        ? "Hide tenant details"
+                        : "View tenant details"
+                    }
+                    variant="outline"
+                    onPress={() =>
+                      setTenantDetailsId((current) =>
+                        current === item.id ? null : item.id
+                      )
+                    }
+                  />
+                  {tenantDetailsId === item.id ? (
+                    <View style={styles.tenantDetails}>
+                      <Text style={styles.tenantDetailsTitle}>
+                        Tenant information
+                      </Text>
+                      <Text style={styles.meta}>
+                        Email: {item.email || "Not provided"}
+                      </Text>
+                      <Text style={styles.meta}>
+                        Contact number: {item.contact || "Not provided"}
+                      </Text>
+                      <Text style={styles.meta}>
+                        Current address: {item.studentLocation || "Not provided"}
+                      </Text>
+                      <Text style={styles.meta}>
+                        Student ID: {item.studentId || "Not provided"}
+                      </Text>
+                      <Text style={styles.meta}>
+                        Course: {item.course || "Not provided"}
+                      </Text>
+                      <Text style={styles.meta}>
+                        Father name: {item.fatherName || "Not provided"}
+                      </Text>
+                      <Text style={styles.meta}>
+                        Mother name: {item.motherName || "Not provided"}
+                      </Text>
+                      <Text style={styles.meta}>
+                        Emergency contact: {item.emergencyContactName || "Not provided"}
+                      </Text>
+                      <Text style={styles.meta}>
+                        Emergency contact number: {item.emergencyContactPhone || "Not provided"}
+                      </Text>
+                    </View>
+                  ) : null}
+                </>
+              ) : null}
               {item.reservationStatus === "Pending" ? (
                 <View style={styles.actions}>
                   <Button
@@ -1016,6 +1068,19 @@ const styles = StyleSheet.create({
   },
   name: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.text },
   meta: { fontSize: 13, color: colors.muted, marginTop: 4 },
+  tenantDetails: {
+    marginTop: 8,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    backgroundColor: "#f8fafc",
+  },
+  tenantDetailsTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.text,
+  },
   badges: {
     flexDirection: "row",
     flexWrap: "wrap",

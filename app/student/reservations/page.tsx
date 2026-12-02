@@ -455,11 +455,15 @@ export default function StudentReservationsPage() {
                       {res.leaseMonths} {res.leaseMonths === 1 ? "month" : "months"}
                     </TableCell>
                     <TableCell className="text-xs text-slate-700">
-                      {res.leaseEndDate ? formatLongDate(res.leaseEndDate) : "—"}
+                      {res.status !== "Cancelled" && res.leaseEndDate
+                        ? formatLongDate(res.leaseEndDate)
+                        : "—"}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
-                        <StatusBadge status={res.status} />
+                        {res.status !== "Cancelled" || !res.notes?.trim() ? (
+                          <StatusBadge status={res.status} />
+                        ) : null}
                         {res.status !== "Cancelled" && res.stayLabel ? (
                           <span className="text-[0.65rem] text-muted-foreground">
                             {res.stayLabel}
@@ -476,11 +480,14 @@ export default function StudentReservationsPage() {
                             Extension pending
                           </span>
                         ) : null}
-                        {res.status === "Cancelled" && res.notes && (
-                          <span className="text-[0.65rem] text-red-700 mt-1 max-w-[200px] break-words">
-                            {res.notes}
+                        {res.status === "Cancelled" && res.notes?.trim() ? (
+                          <span className="mt-1 max-w-[240px] break-words text-[0.65rem] text-red-700">
+                            <span className="font-semibold">
+                              Landlord has not approved your reservation.
+                            </span>{" "}
+                            Reason: {res.notes}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </TableCell>
                     <TableCell className="pr-4 align-top">
@@ -885,10 +892,12 @@ export default function StudentReservationsPage() {
                   </CardTitle>
                   <p className="text-xs text-muted-foreground">
                     {selectedReservation.location}
-                    {selectedReservation.stayLabel
+                    {selectedReservation.status !== "Cancelled" &&
+                    selectedReservation.stayLabel
                       ? ` • ${selectedReservation.stayLabel}`
                       : ""}
-                    {selectedReservation.rentLabel
+                    {selectedReservation.status !== "Cancelled" &&
+                    selectedReservation.rentLabel
                       ? ` • Rent: ${selectedReservation.rentLabel}`
                       : ""}
                   </p>
@@ -904,6 +913,18 @@ export default function StudentReservationsPage() {
               </div>
             </CardHeader>
             <CardContent className="flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto pt-3 text-sm text-slate-700">
+              {selectedReservation.status === "Cancelled" &&
+              selectedReservation.notes?.trim() ? (
+                <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  <p className="font-semibold">
+                    Landlord has not approved your reservation.
+                  </p>
+                  <p className="mt-1">
+                    <span className="font-semibold">Reason:</span>{" "}
+                    {selectedReservation.notes}
+                  </p>
+                </div>
+              ) : null}
               <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
                 <div className="space-y-2">
                   <button
@@ -1035,12 +1056,15 @@ export default function StudentReservationsPage() {
                     <p className="text-muted-foreground">
                       Submitted: {selectedReservation.date}
                     </p>
-                    <p className="text-muted-foreground">
-                      Status:{" "}
-                      <span className="font-medium text-slate-900">
-                        {selectedReservation.status}
-                      </span>
-                    </p>
+                    {selectedReservation.status !== "Cancelled" ||
+                    !selectedReservation.notes?.trim() ? (
+                      <p className="text-muted-foreground">
+                        Status:{" "}
+                        <span className="font-medium text-slate-900">
+                          {selectedReservation.status}
+                        </span>
+                      </p>
+                    ) : null}
                     <p className="text-muted-foreground">
                       Move-in: {selectedReservation.moveInDate} · Lease:{" "}
                       {selectedReservation.leaseMonths} mo

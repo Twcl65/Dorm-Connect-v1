@@ -269,6 +269,7 @@ export type StudentReservation = {
   gcashQrCodeUrl?: string | null;
   stayLabel?: string;
   rentLabel?: string;
+  notes?: string;
   leaseExtension?: {
     status: "Pending" | "Approved" | "Rejected";
     requestedEnd: string;
@@ -397,6 +398,9 @@ export type ProfilePayload = {
   fatherName?: string | null;
   motherName?: string | null;
   location?: string | null;
+  contactPhone?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
   profileImageUrl: string | null;
   gcashAccountName?: string | null;
   gcashPhone?: string | null;
@@ -518,6 +522,15 @@ export type LandlordReservation = {
   leasePeriod: string;
   reservationStatus: "Confirmed" | "Pending" | "Cancelled";
   dormName: string;
+  email?: string;
+  contact?: string;
+  studentId?: string;
+  course?: string;
+  fatherName?: string;
+  motherName?: string;
+  studentLocation?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
   partnerGender?: "Male" | "Female" | "Other";

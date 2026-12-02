@@ -33,6 +33,9 @@ type ProfilePayload = {
   fatherName: string | null;
   motherName: string | null;
   location: string | null;
+  contactPhone: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
   profileImageUrl: string | null;
   latestAccreditation: LatestAccreditation | null;
 };
@@ -240,6 +243,9 @@ export function AccountSettingsClient() {
   const [fatherName, setFatherName] = useState("");
   const [motherName, setMotherName] = useState("");
   const [location, setLocation] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [emergencyContactName, setEmergencyContactName] = useState("");
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
@@ -268,6 +274,9 @@ export function AccountSettingsClient() {
       setFatherName(p.fatherName ?? "");
       setMotherName(p.motherName ?? "");
       setLocation(p.location ?? "");
+      setContactPhone(p.contactPhone ?? "");
+      setEmergencyContactName(p.emergencyContactName ?? "");
+      setEmergencyContactPhone(p.emergencyContactPhone ?? "");
       setProfileImageUrl(p.profileImageUrl);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Failed to load");
@@ -293,6 +302,9 @@ export function AccountSettingsClient() {
         body.fatherName = fatherName.trim() || null;
         body.motherName = motherName.trim() || null;
         body.location = location.trim() || null;
+        body.contactPhone = contactPhone.trim() || null;
+        body.emergencyContactName = emergencyContactName.trim() || null;
+        body.emergencyContactPhone = emergencyContactPhone.trim() || null;
       }
       const res = await fetch("/api/account/profile", {
         method: "PATCH",
@@ -494,13 +506,57 @@ export function AccountSettingsClient() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="location">Location</Label>
+                    <Label htmlFor="contactPhone">Contact number</Label>
+                    <Input
+                      id="contactPhone"
+                      type="tel"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      placeholder="Your phone number"
+                      autoComplete="tel"
+                      maxLength={32}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="emergencyContactName">
+                      Emergency contact name
+                    </Label>
+                    <Input
+                      id="emergencyContactName"
+                      value={emergencyContactName}
+                      onChange={(e) =>
+                        setEmergencyContactName(e.target.value)
+                      }
+                      autoComplete="off"
+                      maxLength={200}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="emergencyContactPhone">
+                      Emergency contact number
+                    </Label>
+                    <Input
+                      id="emergencyContactPhone"
+                      type="tel"
+                      value={emergencyContactPhone}
+                      onChange={(e) =>
+                        setEmergencyContactPhone(e.target.value)
+                      }
+                      autoComplete="off"
+                      maxLength={32}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="location">
+                      Current address (where you live)
+                    </Label>
                     <Input
                       id="location"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
-                      placeholder="City or municipality"
-                      autoComplete="address-level2"
+                      placeholder="Street, city, province, and ZIP code"
+                      autoComplete="street-address"
+                      maxLength={300}
                     />
                   </div>
                 </>

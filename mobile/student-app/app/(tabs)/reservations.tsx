@@ -174,6 +174,8 @@ export default function ReservationsScreen() {
             </Card>
           }
           renderItem={({ item }) => {
+            const isCancelled = item.status === "Cancelled";
+            const cancellationReason = item.notes?.trim();
             const stayLabel =
               item.status === "Pending"
                 ? "Wait for landlord confirmation"
@@ -186,19 +188,21 @@ export default function ReservationsScreen() {
                     { label: "Dorm name", value: item.dorm },
                     { label: "Room #", value: `Room ${item.room}` },
                   ],
-                  [
-                    {
-                      label: "Lease duration",
-                      value: `${item.leaseMonths} ${item.leaseMonths === 1 ? "month" : "months"}`,
-                    },
-                    {
-                      label: "Move-out date",
-                      value: item.leaseEndDate
-                        ? formatLeaseEndLabel(item.leaseEndDate)
-                        : "—",
-                    },
-                  ],
-                  ...(item.status === "Pending"
+                  ...(!isCancelled
+                    ? [[
+                          {
+                            label: "Lease duration",
+                            value: `${item.leaseMonths} ${item.leaseMonths === 1 ? "month" : "months"}`,
+                          },
+                          {
+                            label: "Move-out date",
+                            value: item.leaseEndDate
+                              ? formatLeaseEndLabel(item.leaseEndDate)
+                              : "—",
+                          },
+                        ]]
+                    : []),
+                  ...(isCancelled || item.status === "Pending"
                     ? []
                     : [[
                         { label: "Stay", value: stayLabel },
@@ -206,6 +210,21 @@ export default function ReservationsScreen() {
                       ]]),
                 ]}
               />
+              {isCancelled ? (
+                <View style={styles.cancelledNotice}>
+                  <Text style={styles.cancelledNoticeTitle}>
+                    {cancellationReason
+                      ? "Landlord has not approved your reservation."
+                      : "Reservation cancelled."}
+                  </Text>
+                  {cancellationReason ? (
+                    <Text style={styles.cancelledNoticeReason}>
+                      <Text style={styles.cancelledNoticeTitle}>Reason: </Text>
+                      {cancellationReason}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
               {item.status === "Pending" ? (
                 <View style={styles.pendingStatusRow}>
                   <View style={styles.pendingStatus}>
@@ -220,7 +239,7 @@ export default function ReservationsScreen() {
                 </View>
               ) : null}
               <View style={styles.badges}>
-                {item.status !== "Pending" ? (
+                {!isCancelled && item.status !== "Pending" ? (
                   <Badge
                     label={stayLabel}
                     tone={
@@ -232,10 +251,10 @@ export default function ReservationsScreen() {
                     }
                   />
                 ) : null}
-                {item.paymentSent ? (
+                {!isCancelled && item.paymentSent ? (
                   <Badge label="Payment submitted" tone="success" />
                 ) : null}
-                {item.leaseExtension?.status === "Pending" ? (
+                {!isCancelled && item.leaseExtension?.status === "Pending" ? (
                   <Badge label="Extension pending" tone="warning" />
                 ) : null}
               </View>
@@ -396,6 +415,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     textAlign: "center",
+  },
+  cancelledNotice: {
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: "#fecaca",
+    borderRadius: 10,
+    backgroundColor: "#fef2f2",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  cancelledNoticeTitle: {
+    color: "#991b1b",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  cancelledNoticeReason: {
+    color: "#991b1b",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 4,
   },
   actions: { marginTop: 12 },
   note: { fontSize: 12, color: "#475569", marginTop: 8 },

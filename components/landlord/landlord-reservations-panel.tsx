@@ -1006,11 +1006,11 @@ export function LandlordReservationsPanel({
                     </span>
                   </p>
                 )}
-                {selectedReservation.contact && (
+                {selectedReservation.source === "student" && (
                   <p className="text-[0.7rem] text-muted-foreground">
-                    Contact:{" "}
+                    Tenant contact number:{" "}
                     <span className="font-medium text-slate-900">
-                      {selectedReservation.contact}
+                      {selectedReservation.contact || "Not provided"}
                     </span>
                   </p>
                 )}
@@ -1180,35 +1180,43 @@ export function LandlordReservationsPanel({
                 <p className="text-sm font-semibold text-slate-900">
                   {selectedReservation.name}
                 </p>
-                {selectedReservation.studentId && (
+                {selectedReservation.source === "student" && (
                   <p className="text-[0.7rem] text-muted-foreground">
                     Student ID:{" "}
                     <span className="font-medium text-slate-900">
-                      {selectedReservation.studentId}
+                      {selectedReservation.studentId || "Not provided"}
                     </span>
                   </p>
                 )}
-                {selectedReservation.fatherName && (
+                {selectedReservation.source === "student" && (
+                  <p className="text-[0.7rem] text-muted-foreground">
+                    Course:{" "}
+                    <span className="font-medium text-slate-900">
+                      {selectedReservation.course || "Not provided"}
+                    </span>
+                  </p>
+                )}
+                {selectedReservation.source === "student" && (
                   <p className="text-[0.7rem] text-muted-foreground">
                     Father name:{" "}
                     <span className="font-medium text-slate-900">
-                      {selectedReservation.fatherName}
+                      {selectedReservation.fatherName || "Not provided"}
                     </span>
                   </p>
                 )}
-                {selectedReservation.motherName && (
+                {selectedReservation.source === "student" && (
                   <p className="text-[0.7rem] text-muted-foreground">
                     Mother name:{" "}
                     <span className="font-medium text-slate-900">
-                      {selectedReservation.motherName}
+                      {selectedReservation.motherName || "Not provided"}
                     </span>
                   </p>
                 )}
-                {selectedReservation.studentLocation && (
+                {selectedReservation.source === "student" && (
                   <p className="text-[0.7rem] text-muted-foreground">
-                    Student location:{" "}
+                    Current address:{" "}
                     <span className="font-medium text-slate-900">
-                      {selectedReservation.studentLocation}
+                      {selectedReservation.studentLocation || "Not provided"}
                     </span>
                   </p>
                 )}
@@ -1256,29 +1264,29 @@ export function LandlordReservationsPanel({
                     {selectedReservation.leasePeriod}
                   </span>
                 </p>
-                {selectedReservation.email && (
+                {selectedReservation.source === "student" && (
                   <p className="text-[0.7rem] text-muted-foreground">
-                    Email: <span className="font-medium text-slate-900">{selectedReservation.email}</span>
+                    Email: <span className="font-medium text-slate-900">{selectedReservation.email || "Not provided"}</span>
                   </p>
                 )}
-                {selectedReservation.contact && (
+                {selectedReservation.source === "student" && (
                   <p className="text-[0.7rem] text-muted-foreground">
-                    Contact: <span className="font-medium text-slate-900">{selectedReservation.contact}</span>
+                    Tenant contact number: <span className="font-medium text-slate-900">{selectedReservation.contact || "Not provided"}</span>
                   </p>
                 )}
-                {selectedReservation.emergencyContactName && (
+                {selectedReservation.source === "student" && (
                   <p className="text-[0.7rem] text-muted-foreground">
                     Emergency contact name:{" "}
                     <span className="font-medium text-slate-900">
-                      {selectedReservation.emergencyContactName}
+                      {selectedReservation.emergencyContactName || "Not provided"}
                     </span>
                   </p>
                 )}
-                {selectedReservation.emergencyContactPhone && (
+                {selectedReservation.source === "student" && (
                   <p className="text-[0.7rem] text-muted-foreground">
                     Emergency contact phone:{" "}
                     <span className="font-medium text-slate-900">
-                      {selectedReservation.emergencyContactPhone}
+                      {selectedReservation.emergencyContactPhone || "Not provided"}
                     </span>
                   </p>
                 )}
@@ -1422,10 +1430,10 @@ export function LandlordReservationsPanel({
                       {selectedReservation.motherName}
                     </p>
                   )}
-                  {selectedReservation.studentLocation && (
+                  {selectedReservation.source === "student" && (
                     <p>
-                      <span className="font-semibold">Student location:</span>{" "}
-                      {selectedReservation.studentLocation}
+                      <span className="font-semibold">Current address:</span>{" "}
+                      {selectedReservation.studentLocation || "Not provided"}
                     </p>
                   )}
                   {selectedReservation.rentalType && (
@@ -1456,10 +1464,13 @@ export function LandlordReservationsPanel({
                       </span>
                     </p>
                   )}
-                  {selectedReservation.contact && (
+                  {selectedReservation.source === "student" && (
                     <p className="flex items-start gap-1">
                       <Phone className="h-3 w-3 shrink-0 mt-0.5" />
-                      <span>{selectedReservation.contact}</span>
+                      <span>
+                        Tenant contact number:{" "}
+                        {selectedReservation.contact || "Not provided"}
+                      </span>
                     </p>
                   )}
                   {selectedReservation.course && (
@@ -1471,16 +1482,16 @@ export function LandlordReservationsPanel({
                       </span>
                     </p>
                   )}
-                  {selectedReservation.emergencyContactName && (
+                  {selectedReservation.source === "student" && (
                     <p>
                       <span className="font-semibold">Emergency contact name:</span>{" "}
-                      {selectedReservation.emergencyContactName}
+                      {selectedReservation.emergencyContactName || "Not provided"}
                     </p>
                   )}
-                  {selectedReservation.emergencyContactPhone && (
+                  {selectedReservation.source === "student" && (
                     <p>
                       <span className="font-semibold">Emergency contact phone:</span>{" "}
-                      {selectedReservation.emergencyContactPhone}
+                      {selectedReservation.emergencyContactPhone || "Not provided"}
                     </p>
                   )}
                 </div>

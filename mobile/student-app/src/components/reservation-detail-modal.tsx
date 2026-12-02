@@ -47,6 +47,8 @@ export function ReservationDetailModal({
 
   const bottomPad = bottomNavPad(insets.bottom, 20);
   const canCancel = reservation.status === "Pending";
+  const isCancelled = reservation.status === "Cancelled";
+  const cancellationReason = reservation.notes?.trim();
   const stayLabel =
     reservation.status === "Pending"
       ? "Wait for landlord confirmation"
@@ -214,6 +216,22 @@ export function ReservationDetailModal({
                 <ImageGallery urls={reservation.images!} alt={reservation.dorm} />
               )}
 
+              {isCancelled ? (
+                <Card style={styles.cancelledNotice}>
+                  <Text style={styles.cancelledNoticeTitle}>
+                    {cancellationReason
+                      ? "Landlord has not approved your reservation."
+                      : "Reservation cancelled."}
+                  </Text>
+                  {cancellationReason ? (
+                    <Text style={styles.cancelledNoticeReason}>
+                      <Text style={styles.cancelledNoticeTitle}>Reason: </Text>
+                      {cancellationReason}
+                    </Text>
+                  ) : null}
+                </Card>
+              ) : null}
+
               <Card>
                 <InfoGrid
                   rows={[
@@ -221,64 +239,65 @@ export function ReservationDetailModal({
                       { label: "Dorm name", value: reservation.dorm },
                       { label: "Room #", value: `Room ${reservation.room}` },
                     ],
-                    [
-                      {
-                        label: "Lease duration",
-                        value: `${reservation.leaseMonths} ${reservation.leaseMonths === 1 ? "month" : "months"}`,
-                      },
-                      {
-                        label: "Move-out date",
-                        value: reservation.leaseEndDate
-                          ? formatLeaseEndLabel(reservation.leaseEndDate)
-                          : "—",
-                      },
-                    ],
-                    [
-                      {
-                        label: "Extension request",
-                        value:
-                          reservation.leaseExtension?.status === "Pending" &&
-                          reservation.leaseExtension.requestedEnd
-                            ? formatLeaseEndLabel(
+                    ...(!isCancelled
+                      ? [
+                          [
+                            {
+                              label: "Lease duration",
+                              value: `${reservation.leaseMonths} ${reservation.leaseMonths === 1 ? "month" : "months"}`,
+                            },
+                            {
+                              label: "Move-out date",
+                              value: reservation.leaseEndDate
+                                ? formatLeaseEndLabel(reservation.leaseEndDate)
+                                : "—",
+                            },
+                          ],
+                          [
+                            {
+                              label: "Extension request",
+                              value:
+                                reservation.leaseExtension?.status === "Pending" &&
                                 reservation.leaseExtension.requestedEnd
-                              )
-                            : reservation.leaseExtension?.status === "Rejected"
-                              ? "Declined"
-                              : "None",
-                      },
-                    ],
-                    reservation.status === "Pending"
-                      ? [{ label: "Status", value: "Pending" }]
-                      : [
-                          {
-                            label: "Stay",
-                            value: stayLabel,
-                          },
-                          {
-                            label: "Rent",
-                            value: reservation.rentLabel ?? "—",
-                          },
-                        ],
-                    [
-                      {
-                        label: "Monthly rent",
-                        value: `₱${reservation.monthlyRent.toLocaleString()}`,
-                      },
-                      { label: "Landlord", value: reservation.landlord },
-                    ],
-                    [
-                      {
-                        label: "Rental option",
-                        value:
-                          reservation.rentalType === "Whole room"
-                            ? `Whole room (${reservation.bedsReserved ?? 1} beds)`
-                            : "Bedspace (1 bed)",
-                      },
-                      {
-                        label: "Initial total",
-                        value: `₱${(reservation.monthlyRent * 3).toLocaleString()}`,
-                      },
-                    ],
+                                  ? formatLeaseEndLabel(
+                                      reservation.leaseExtension.requestedEnd
+                                    )
+                                  : reservation.leaseExtension?.status === "Rejected"
+                                    ? "Declined"
+                                    : "None",
+                            },
+                          ],
+                          reservation.status === "Pending"
+                            ? [{ label: "Status", value: "Pending" }]
+                            : [
+                                { label: "Stay", value: stayLabel },
+                                {
+                                  label: "Rent",
+                                  value: reservation.rentLabel ?? "—",
+                                },
+                              ],
+                          [
+                            {
+                              label: "Monthly rent",
+                              value: `₱${reservation.monthlyRent.toLocaleString()}`,
+                            },
+                            { label: "Landlord", value: reservation.landlord },
+                          ],
+                          [
+                            {
+                              label: "Rental option",
+                              value:
+                                reservation.rentalType === "Whole room"
+                                  ? `Whole room (${reservation.bedsReserved ?? 1} beds)`
+                                  : "Bedspace (1 bed)",
+                            },
+                            {
+                              label: "Initial total",
+                              value: `₱${(reservation.monthlyRent * 3).toLocaleString()}`,
+                            },
+                          ],
+                        ]
+                      : []),
                     ...(reservation.rentalType === "Whole room"
                       ? [
                           [
@@ -516,6 +535,21 @@ export function ReservationDetailModal({
 }
 
 const styles = StyleSheet.create({
+  cancelledNotice: {
+    borderColor: "#fecaca",
+    backgroundColor: "#fef2f2",
+  },
+  cancelledNoticeTitle: {
+    color: "#991b1b",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  cancelledNoticeReason: {
+    color: "#991b1b",
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+  },
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",

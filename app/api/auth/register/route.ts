@@ -26,6 +26,7 @@ export async function POST(req: Request) {
     let province = "";
     let city = "";
     let zipCode = "";
+    let contactPhone = "";
     let emergencyName = "";
     let emergencyPhone = "";
     let profileBuf: Buffer | null = null;
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
       province = getFormString(form, "province").trim();
       city = getFormString(form, "city").trim();
       zipCode = getFormString(form, "zipCode").trim();
+      contactPhone = getFormString(form, "contactPhone").trim();
       emergencyName = getFormString(form, "emergencyContactName").trim();
       emergencyPhone = getFormString(form, "emergencyContactPhone").trim();
       const file = getFormField(form, "profileImage");
@@ -69,6 +71,7 @@ export async function POST(req: Request) {
         province?: string;
         city?: string;
         zipCode?: string;
+        contactPhone?: string;
         emergencyContactName?: string;
         emergencyContactPhone?: string;
       };
@@ -85,6 +88,7 @@ export async function POST(req: Request) {
       province = (body.province ?? "").trim();
       city = (body.city ?? "").trim();
       zipCode = (body.zipCode ?? "").trim();
+      contactPhone = (body.contactPhone ?? "").trim();
       emergencyName = (body.emergencyContactName ?? "").trim();
       emergencyPhone = (body.emergencyContactPhone ?? "").trim();
     }
@@ -114,6 +118,7 @@ export async function POST(req: Request) {
       !fullName ||
       !email ||
       !password ||
+      contactPhone.length > 32 ||
       password.length < 8 ||
       (role === "Student" &&
         (!studentId ||
@@ -159,18 +164,19 @@ export async function POST(req: Request) {
       role === "Student"
         ? await pool.query<{ id: string }>(
             `INSERT INTO public.boarding_house_app_users
-              (full_name, email, role, status, password_hash, student_id,
+              (full_name, email, role, status, password_hash, student_id, contact_phone,
                ict_verification_status, profile_image_url,
                emergency_contact_name, emergency_contact_phone, course,
                father_name, mother_name, location)
-             VALUES ($1, $2, 'Student', 'Active', $3, $4,
-               'Pending Verification', $5, $6, $7, $8, $9, $10, $11)
+             VALUES ($1, $2, 'Student', 'Active', $3, $4, $5,
+               'Pending Verification', $6, $7, $8, $9, $10, $11, $12)
              RETURNING id`,
             [
               fullName,
               email,
               password_hash,
               studentId,
+              contactPhone || null,
               profileUrl,
               emergencyName,
               emergencyPhone,

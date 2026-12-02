@@ -30,6 +30,9 @@ export default function SettingsScreen() {
   const [fatherName, setFatherName] = useState("");
   const [motherName, setMotherName] = useState("");
   const [location, setLocation] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [emergencyContactName, setEmergencyContactName] = useState("");
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [gcashAccountName, setGcashAccountName] = useState("");
   const [gcashPhone, setGcashPhone] = useState("");
@@ -55,6 +58,9 @@ export default function SettingsScreen() {
     setFatherName(res.profile.fatherName ?? "");
     setMotherName(res.profile.motherName ?? "");
     setLocation(res.profile.location ?? "");
+    setContactPhone(res.profile.contactPhone ?? "");
+    setEmergencyContactName(res.profile.emergencyContactName ?? "");
+    setEmergencyContactPhone(res.profile.emergencyContactPhone ?? "");
     setProfileImageUrl(res.profile.profileImageUrl);
     setGcashAccountName(res.profile.gcashAccountName ?? "");
     setGcashPhone(res.profile.gcashPhone ?? "");
@@ -85,7 +91,12 @@ export default function SettingsScreen() {
     }
     setSaving(true);
     try {
-      await apiRequest("/api/account/profile", {
+      const saved = await apiRequest<{
+        profile?: Pick<
+          ProfilePayload,
+          "contactPhone" | "emergencyContactName" | "emergencyContactPhone"
+        >;
+      }>("/api/account/profile", {
         method: "PATCH",
         token,
         body: {
@@ -97,6 +108,9 @@ export default function SettingsScreen() {
                 fatherName: fatherName.trim() || null,
                 motherName: motherName.trim() || null,
                 location: location.trim() || null,
+                contactPhone: contactPhone.trim() || null,
+                emergencyContactName: emergencyContactName.trim() || null,
+                emergencyContactPhone: emergencyContactPhone.trim() || null,
               }
             : {}),
           ...(profile?.role === "Landlord"
@@ -108,6 +122,21 @@ export default function SettingsScreen() {
             : {}),
         },
       });
+      if (
+        profile?.role === "Student" &&
+        (!saved.profile ||
+          (saved.profile.contactPhone ?? "") !== contactPhone.trim() ||
+          (saved.profile.emergencyContactName ?? "") !==
+            emergencyContactName.trim() ||
+          (saved.profile.emergencyContactPhone ?? "") !==
+            emergencyContactPhone.trim())
+      ) {
+        Alert.alert(
+          "Server update required",
+          "The server did not confirm these contact details. Update the Dorm Connect server to the latest version, then try saving again."
+        );
+        return;
+      }
       await refreshUser();
       await load();
       Alert.alert("Saved", "Your profile was updated.");
@@ -245,13 +274,37 @@ export default function SettingsScreen() {
                 editable={!saving}
                 autoCapitalize="words"
               />
-              <Text style={styles.label}>Location</Text>
+              <Text style={styles.label}>Current address (where you live)</Text>
               <Input
                 value={location}
                 onChangeText={setLocation}
                 editable={!saving}
-                placeholder="City or municipality"
-                autoCapitalize="words"
+                placeholder="Street, city, province, and ZIP code"
+                maxLength={300}
+              />
+              <Text style={styles.label}>Contact number</Text>
+              <Input
+                value={contactPhone}
+                onChangeText={setContactPhone}
+                editable={!saving}
+                placeholder="Your phone number"
+                keyboardType="phone-pad"
+                maxLength={32}
+              />
+              <Text style={styles.label}>Emergency contact name</Text>
+              <Input
+                value={emergencyContactName}
+                onChangeText={setEmergencyContactName}
+                editable={!saving}
+                maxLength={200}
+              />
+              <Text style={styles.label}>Emergency contact number</Text>
+              <Input
+                value={emergencyContactPhone}
+                onChangeText={setEmergencyContactPhone}
+                editable={!saving}
+                keyboardType="phone-pad"
+                maxLength={32}
               />
             </>
           ) : null}

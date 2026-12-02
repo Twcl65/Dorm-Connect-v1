@@ -29,6 +29,7 @@ export default function RegisterPage() {
   const [province, setProvince] = useState("");
   const [city, setCity] = useState("");
   const [zipCode, setZipCode] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [profileFile, setProfileFile] = useState<File | null>(null);
@@ -60,6 +61,7 @@ export default function RegisterPage() {
         form.set("province", province.trim());
         form.set("city", city.trim());
         form.set("zipCode", zipCode.trim());
+        form.set("contactPhone", contactPhone.trim());
         form.set("emergencyContactName", emergencyName);
         form.set("emergencyContactPhone", emergencyPhone);
         if (profileFile) form.set("profileImage", profileFile);
@@ -278,6 +280,19 @@ export default function RegisterPage() {
                       pattern="[0-9]{4}"
                       autoComplete="postal-code"
                       placeholder="e.g. 9000"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="contactPhone">Contact number</Label>
+                    <Input
+                      id="contactPhone"
+                      type="tel"
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      disabled={loading}
+                      maxLength={32}
+                      autoComplete="tel"
+                      placeholder="Your phone number"
                     />
                   </div>
                   <div className="space-y-1">

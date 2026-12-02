@@ -36,13 +36,17 @@ export async function GET() {
       father_name: string | null;
       mother_name: string | null;
       location: string | null;
+      contact_phone: string | null;
+      emergency_contact_name: string | null;
+      emergency_contact_phone: string | null;
       profile_image_url: string | null;
       gcash_account_name: string | null;
       gcash_phone: string | null;
       gcash_qr_code_url: string | null;
     }>(
       `SELECT full_name, email, role, student_id, father_name, mother_name,
-              location, profile_image_url,
+              location, contact_phone, emergency_contact_name,
+              emergency_contact_phone, profile_image_url,
               gcash_account_name, gcash_phone, gcash_qr_code_url
        FROM public.boarding_house_app_users
        WHERE id = $1::uuid`,
@@ -103,6 +107,9 @@ export async function GET() {
         fatherName: u.father_name?.trim() || null,
         motherName: u.mother_name?.trim() || null,
         location: u.location?.trim() || null,
+        contactPhone: u.contact_phone?.trim() || null,
+        emergencyContactName: u.emergency_contact_name?.trim() || null,
+        emergencyContactPhone: u.emergency_contact_phone?.trim() || null,
         profileImageUrl: u.profile_image_url?.trim() || null,
         gcashAccountName: u.gcash_account_name?.trim() || null,
         gcashPhone: u.gcash_phone?.trim() || null,
@@ -129,6 +136,9 @@ export async function PATCH(req: Request) {
       fatherName?: string | null;
       motherName?: string | null;
       location?: string | null;
+      contactPhone?: string | null;
+      emergencyContactName?: string | null;
+      emergencyContactPhone?: string | null;
       profileImageUrl?: string | null;
       gcashAccountName?: string | null;
       gcashPhone?: string | null;
@@ -154,6 +164,9 @@ export async function PATCH(req: Request) {
     let nextFatherName: string | null | undefined;
     let nextMotherName: string | null | undefined;
     let nextLocation: string | null | undefined;
+    let nextContactPhone: string | null | undefined;
+    let nextEmergencyName: string | null | undefined;
+    let nextEmergencyPhone: string | null | undefined;
     let nextAvatar: string | null | undefined;
     let nextGcashName: string | null | undefined;
     let nextGcashPhone: string | null | undefined;
@@ -205,7 +218,10 @@ export async function PATCH(req: Request) {
     for (const [field, label, maxLength] of [
       ["fatherName", "Father name", 200],
       ["motherName", "Mother name", 200],
-      ["location", "Location", 300],
+      ["location", "Current address", 300],
+      ["contactPhone", "Contact phone", 32],
+      ["emergencyContactName", "Emergency contact name", 200],
+      ["emergencyContactPhone", "Emergency contact phone", 32],
     ] as const) {
       if (body[field] === undefined) continue;
       if (row.role !== "Student") {
@@ -223,7 +239,11 @@ export async function PATCH(req: Request) {
       }
       if (field === "fatherName") nextFatherName = value || null;
       else if (field === "motherName") nextMotherName = value || null;
-      else nextLocation = value || null;
+      else if (field === "location") nextLocation = value || null;
+      else if (field === "contactPhone") nextContactPhone = value || null;
+      else if (field === "emergencyContactName")
+        nextEmergencyName = value || null;
+      else nextEmergencyPhone = value || null;
     }
 
     if (body.profileImageUrl !== undefined) {
@@ -319,6 +339,18 @@ export async function PATCH(req: Request) {
       updates.push(`location = $${i++}`);
       vals.push(nextLocation);
     }
+    if (nextContactPhone !== undefined) {
+      updates.push(`contact_phone = $${i++}`);
+      vals.push(nextContactPhone);
+    }
+    if (nextEmergencyName !== undefined) {
+      updates.push(`emergency_contact_name = $${i++}`);
+      vals.push(nextEmergencyName);
+    }
+    if (nextEmergencyPhone !== undefined) {
+      updates.push(`emergency_contact_phone = $${i++}`);
+      vals.push(nextEmergencyPhone);
+    }
     if (nextAvatar !== undefined) {
       updates.push(`profile_image_url = $${i++}`);
       vals.push(nextAvatar);
@@ -341,14 +373,34 @@ export async function PATCH(req: Request) {
     }
 
     vals.push(session.sub);
-    await pool.query(
+    const { rows: updatedRows } = await pool.query<{
+      full_name: string;
+      contact_phone: string | null;
+      emergency_contact_name: string | null;
+      emergency_contact_phone: string | null;
+    }>(
       `UPDATE public.boarding_house_app_users
        SET ${updates.join(", ")}, updated_at = now()
-       WHERE id = $${i}::uuid`,
+       WHERE id = $${i}::uuid
+       RETURNING full_name, contact_phone, emergency_contact_name,
+                 emergency_contact_phone`,
       vals
     );
 
-    const res = NextResponse.json({ ok: true, fullName: nextName });
+    const updated = updatedRows[0];
+    if (!updated) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+
+    const res = NextResponse.json({
+      ok: true,
+      fullName: updated.full_name,
+      profile: {
+        contactPhone: updated.contact_phone,
+        emergencyContactName: updated.emergency_contact_name,
+        emergencyContactPhone: updated.emergency_contact_phone,
+      },
+    });
     if (body.fullName !== undefined && nextName !== session.name) {
       await setSessionCookieOnResponse(res, {
         sub: session.sub,

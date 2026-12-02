@@ -39,6 +39,7 @@ export default function RegisterScreen() {
   const [province, setProvince] = useState("");
   const [city, setCity] = useState("");
   const [zipCode, setZipCode] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [profilePhoto, setProfilePhoto] = useState<ProfilePhoto | null>(null);
@@ -100,6 +101,7 @@ export default function RegisterScreen() {
         form.append("province", province.trim());
         form.append("city", city.trim());
         form.append("zipCode", zipCode.trim());
+        form.append("contactPhone", contactPhone.trim());
         form.append("emergencyContactName", emergencyName.trim());
         form.append("emergencyContactPhone", emergencyPhone.trim());
       }
@@ -295,6 +297,16 @@ export default function RegisterScreen() {
             keyboardType="number-pad"
             placeholder="4-digit ZIP code"
             maxLength={4}
+          />
+
+          <Text style={styles.label}>Contact number</Text>
+          <Input
+            value={contactPhone}
+            onChangeText={setContactPhone}
+            editable={!loading}
+            placeholder="Your phone number"
+            keyboardType="phone-pad"
+            maxLength={32}
           />
 
           <View style={styles.row}>

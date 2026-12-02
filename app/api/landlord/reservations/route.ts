@@ -112,6 +112,7 @@ export async function GET() {
       student_location: string | null;
       emergency_contact_name: string | null;
       emergency_contact_phone: string | null;
+      contact_phone: string | null;
       profile_image_url: string | null;
       gcash_account_name: string | null;
       gcash_phone: string | null;
@@ -133,6 +134,8 @@ export async function GET() {
               stu.location AS student_location,
               s.rental_type, s.beds_reserved, s.partner_gender,
               s.monthly_rent::text,
+              COALESCE(NULLIF(trim(stu.contact_phone), ''),
+                       NULLIF(trim(s.contact_phone), '')) AS contact_phone,
               stu.emergency_contact_name, stu.emergency_contact_phone,
               stu.profile_image_url, stu.gcash_account_name, stu.gcash_phone, stu.gcash_qr_code_url,
               stu.ict_verification_status
@@ -199,7 +202,7 @@ export async function GET() {
           terminateDate: s.move_out_date?.slice(0, 10) ?? "",
           email: s.student_email,
           contact:
-            (s.emergency_contact_phone ?? s.gcash_phone ?? undefined) as string | undefined,
+            s.contact_phone ?? undefined,
           studentId: s.student_id ?? undefined,
           course: s.course ?? undefined,
           fatherName: s.father_name ?? undefined,
