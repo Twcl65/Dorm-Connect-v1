@@ -12,7 +12,6 @@ import {
   applyApprovedLeaseExtension,
   ensureLeaseExtensionColumns,
 } from "@/lib/lease-extension";
-import { markAllPendingPaymentsAsPaidForMoveOut } from "@/lib/payment-schedule";
 
 export const dynamic = "force-dynamic";
 
@@ -181,6 +180,19 @@ export async function PATCH(req: Request, context: Ctx) {
           [moveOutDate, id]
         );
 
+        await client.query(
+          `DELETE FROM public.payment_due_dates
+           WHERE (
+             reservation_id = $1::uuid
+             OR tenant_lease_id IN (
+               SELECT id FROM public.landlord_tenant_leases
+               WHERE student_reservation_id = $1::uuid
+             )
+           )
+             AND status = 'Not Yet Paid'`,
+          [id]
+        );
+
         if (depositReleaseAmount !== null) {
           await client.query(
             `INSERT INTO public.landlord_payments
@@ -218,8 +230,6 @@ export async function PATCH(req: Request, context: Ctx) {
       } finally {
         client.release();
       }
-
-      await markAllPendingPaymentsAsPaidForMoveOut(pool, { reservationId: id });
 
       await refreshRoomFromStudentReservations(pool, moveOutRow.room_id);
       await landlordLog(
