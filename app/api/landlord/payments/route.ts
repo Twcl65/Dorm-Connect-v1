@@ -63,6 +63,7 @@ export async function GET() {
       reference_no: string | null;
       proof_url: string | null;
       paid_on: string | null;
+      confirmed_at: Date | null;
       tenant_lease_id: string | null;
       student_reservation_id: string | null;
       student_user_id: string | null;
@@ -72,7 +73,7 @@ export async function GET() {
     }>(
       `SELECT p.id, p.created_at, r.room_no, prop.name AS property_name,
               p.payer_name, p.amount::text, p.method, p.status,
-              p.reference_no, p.proof_url, p.paid_on::text,
+              p.reference_no, p.proof_url, p.paid_on::text, p.confirmed_at,
               p.tenant_lease_id, p.schedule_month_number,
               COALESCE(l.student_reservation_id, room_res.reservation_id) AS student_reservation_id,
               COALESCE(s.student_user_id, room_res.student_user_id) AS student_user_id,
@@ -112,6 +113,7 @@ export async function GET() {
       receipt_url: string | null;
       proof_image_url: string | null;
       paid_at: Date | null;
+      confirmed_at: Date | null;
       reservation_id: string;
       student_user_id: string;
       schedule_month_number: number | null;
@@ -119,7 +121,8 @@ export async function GET() {
     }>(
       `SELECT pay.id, pay.created_at, r.room_no, prop.name AS property_name,
               stu.full_name AS payer_name, pay.amount::text, pay.method, pay.status,
-              pay.receipt_url, pay.proof_image_url, pay.paid_at, pay.reservation_id, pay.student_user_id,
+              pay.receipt_url, pay.proof_image_url, pay.paid_at, pay.confirmed_at,
+              pay.reservation_id, pay.student_user_id,
               pay.schedule_month_number, s.lease_start::text AS lease_start
        FROM public.student_payment_records pay
        JOIN public.student_dorm_reservations s ON s.id = pay.reservation_id
@@ -181,6 +184,8 @@ export async function GET() {
       referenceNo: x.reference_no ?? undefined,
       proofOfPaymentUrl: x.proof_url ?? undefined,
       date: x.paid_on?.slice(0, 10),
+      paidAt: x.paid_on?.slice(0, 10),
+      confirmedAt: x.confirmed_at?.toLocaleString(),
       periodLabel:
         x.entry_source === "deposit_release"
           ? "Move-out deposit release"
@@ -214,6 +219,8 @@ export async function GET() {
         date: x.paid_at
           ? new Date(x.paid_at).toISOString().slice(0, 10)
           : new Date(x.created_at).toISOString().slice(0, 10),
+        paidAt: x.paid_at?.toLocaleDateString(),
+        confirmedAt: x.confirmed_at?.toLocaleString(),
         periodLabel: getScheduleMonthLabel(x.lease_start, x.schedule_month_number) ?? monthYearLabel(
           x.paid_at ? new Date(x.paid_at).toISOString().slice(0, 10) : null,
           x.created_at

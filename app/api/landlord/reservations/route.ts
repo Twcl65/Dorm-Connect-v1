@@ -105,6 +105,7 @@ export async function GET() {
       course: string | null;
       rental_type: string;
       beds_reserved: number;
+      partner_gender: string | null;
       monthly_rent: string;
       father_name: string | null;
       mother_name: string | null;
@@ -130,7 +131,8 @@ export async function GET() {
               s.move_out_date::text AS move_out_date,
               stu.student_id, stu.course, stu.father_name, stu.mother_name,
               stu.location AS student_location,
-              s.rental_type, s.beds_reserved, s.monthly_rent::text,
+              s.rental_type, s.beds_reserved, s.partner_gender,
+              s.monthly_rent::text,
               stu.emergency_contact_name, stu.emergency_contact_phone,
               stu.profile_image_url, stu.gcash_account_name, stu.gcash_phone, stu.gcash_qr_code_url,
               stu.ict_verification_status
@@ -205,6 +207,7 @@ export async function GET() {
           studentLocation: s.student_location ?? undefined,
           rentalType: s.rental_type,
           bedsReserved: s.beds_reserved,
+          partnerGender: s.partner_gender ?? undefined,
           monthlyRent: Number(s.monthly_rent),
           emergencyContactName: s.emergency_contact_name ?? undefined,
           emergencyContactPhone: s.emergency_contact_phone ?? undefined,

@@ -18,6 +18,7 @@ import {
 } from "@/lib/api";
 import { ImageGallery } from "@/components/image-gallery";
 import { DateField } from "@/components/date-field";
+import { SelectField } from "@/components/select-field";
 import {
   Badge,
   Button,
@@ -88,6 +89,7 @@ export default function ListingDetailScreen() {
   const [termsError, setTermsError] = useState<string | null>(null);
   const [bookingStep, setBookingStep] = useState<0 | 2 | 3>(0);
   const [rentalType, setRentalType] = useState<RentalType>("Bedspace");
+  const [partnerGender, setPartnerGender] = useState("");
   const [moveInDate, setMoveInDate] = useState("");
   const [leaseEndDate, setLeaseEndDate] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -157,6 +159,7 @@ export default function ListingDetailScreen() {
     if (hasReservation) return;
     setSubmitError(null);
     setRentalType("Bedspace");
+    setPartnerGender("");
     const today = new Date().toISOString().slice(0, 10);
     setMoveInDate(today);
     const defaultEnd = new Date(`${today}T12:00:00`);
@@ -214,6 +217,8 @@ export default function ListingDetailScreen() {
           leaseEnd: leaseEndDate.trim(),
           guestName: user?.name,
           rentalType,
+          partnerGender:
+            rentalType === "Whole room" ? partnerGender : null,
         },
       });
       setBookingStep(0);
@@ -517,7 +522,10 @@ export default function ListingDetailScreen() {
                 (listing.availableSlots ?? 0) < 1 && styles.rentalOptionDisabled,
               ]}
               disabled={(listing.availableSlots ?? 0) < 1}
-              onPress={() => setRentalType("Bedspace")}
+              onPress={() => {
+                setRentalType("Bedspace");
+                setPartnerGender("");
+              }}
             >
               <Text style={styles.bodyStrong}>Bedspace (shared room)</Text>
               <Text style={styles.muted}>
@@ -543,6 +551,19 @@ export default function ListingDetailScreen() {
                   : ""}
               </Text>
             </Pressable>
+            {rentalType === "Whole room" ? (
+              <SelectField
+                label="Partner's gender"
+                placeholder="Select partner's gender"
+                value={partnerGender}
+                options={[
+                  { value: "Male", label: "Male" },
+                  { value: "Female", label: "Female" },
+                  { value: "Other", label: "Other" },
+                ]}
+                onChange={setPartnerGender}
+              />
+            ) : null}
             <Text style={styles.body}>
               <Text style={styles.bodyStrong}>
                 Monthly rent ({rentalType === "Bedspace" ? "per bed" : "whole room"}):{" "}
@@ -581,7 +602,10 @@ export default function ListingDetailScreen() {
                 <Button
                   label="Next"
                   onPress={() => setBookingStep(3)}
-                  disabled={!selectedRentalTypeAvailable}
+                  disabled={
+                    !selectedRentalTypeAvailable ||
+                    (rentalType === "Whole room" && !partnerGender)
+                  }
                 />
               </View>
             </View>
@@ -651,7 +675,8 @@ export default function ListingDetailScreen() {
                   !moveInDate.trim() ||
                   !leaseEndDate.trim() ||
                   submitting ||
-                  !selectedRentalTypeAvailable
+                  !selectedRentalTypeAvailable ||
+                  (rentalType === "Whole room" && !partnerGender)
                 }
               />
             </View>

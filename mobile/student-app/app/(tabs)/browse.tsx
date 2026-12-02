@@ -33,7 +33,7 @@ const MAP_HEIGHT = Math.max(
   240,
   Math.min(Math.round(Dimensions.get("window").height * 0.34), 320)
 );
-const USTP_JASAAN = { latitude: 8.4542, longitude: 124.6319 };
+const USTP_JASAAN = { latitude: 8.6548602, longitude: 124.7537054 };
 
 function distanceFromUstp(latitude: number, longitude: number): number {
   const radians = (degrees: number) => (degrees * Math.PI) / 180;

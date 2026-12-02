@@ -117,7 +117,7 @@ function formatTermSectionLabel(key: string): string {
     .trim();
 }
 
-const USTP_JASAAN = { latitude: 8.4542, longitude: 124.6319 };
+const USTP_JASAAN = { latitude: 8.6548602, longitude: 124.7537054 };
 
 function distanceFromUstp(latitude: number, longitude: number): number {
   const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -158,6 +158,7 @@ export default function StudentBrowseDormsPage() {
   const [termsLoading, setTermsLoading] = useState(false);
   const [reservationStep, setReservationStep] = useState<1 | 2 | 3>(1);
   const [rentalType, setRentalType] = useState<RentalType>("Bedspace");
+  const [partnerGender, setPartnerGender] = useState("");
   const [moveInDate, setMoveInDate] = useState("");
   const [leaseEndDate, setLeaseEndDate] = useState("");
   const [dialogReviews, setDialogReviews] = useState<DormReview[]>([]);
@@ -794,6 +795,7 @@ export default function StudentBrowseDormsPage() {
                               onClick={async () => {
                                 setSelectedDorm(dorm);
                                 setRentalType("Bedspace");
+                                setPartnerGender("");
                                 setSubmitError(null);
                                 setRoomsDialogPropertyId(null);
                                 setTermsLoading(true);
@@ -1229,7 +1231,10 @@ export default function StudentBrowseDormsPage() {
                         name="rentalType"
                         value="Bedspace"
                         checked={rentalType === "Bedspace"}
-                        onChange={() => setRentalType("Bedspace")}
+                        onChange={() => {
+                          setRentalType("Bedspace");
+                          setPartnerGender("");
+                        }}
                         disabled={(selectedDorm?.availableSlots ?? 0) < 1}
                       />
                       <span>
@@ -1266,6 +1271,29 @@ export default function StudentBrowseDormsPage() {
                       </span>
                     </label>
                   </div>
+                  {rentalType === "Whole room" && (
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="partner-gender"
+                        className="text-xs font-medium text-slate-800"
+                      >
+                        Partner&apos;s gender <span className="text-red-600">*</span>
+                      </label>
+                      <select
+                        id="partner-gender"
+                        required
+                        aria-required="true"
+                        value={partnerGender}
+                        onChange={(event) => setPartnerGender(event.target.value)}
+                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      >
+                        <option value="">Select partner&apos;s gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                  )}
                   <div className="space-y-1 text-sm">
                     <p>
                       <span className="font-semibold">
@@ -1396,7 +1424,9 @@ export default function StudentBrowseDormsPage() {
                   className="h-8 px-3 text-xs"
                   disabled={
                     (reservationStep === 1 && !canBook) ||
-                    (reservationStep === 2 && !selectedRentalTypeAvailable)
+                    (reservationStep === 2 &&
+                      (!selectedRentalTypeAvailable ||
+                        (rentalType === "Whole room" && !partnerGender)))
                   }
                   onClick={() =>
                     setReservationStep(
@@ -1426,6 +1456,8 @@ export default function StudentBrowseDormsPage() {
                           leaseStart: moveInDate,
                           leaseEnd: leaseEndDate,
                           rentalType,
+                          partnerGender:
+                            rentalType === "Whole room" ? partnerGender : null,
                         }),
                       });
                       const j = (await res.json()) as { error?: string };

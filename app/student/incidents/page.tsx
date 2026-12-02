@@ -24,6 +24,14 @@ type RoomOpt = {
   propertyName: string;
 };
 
+type IncidentMessage = {
+  id: string;
+  senderRole: "Student" | "Landlord";
+  message: string;
+  imageUrls: string[];
+  createdAt: string;
+};
+
 type Report = {
   id: string;
   title: string;
@@ -38,6 +46,7 @@ type Report = {
   landlordRepliedAt: string | null;
   tenantReply: string | null;
   tenantRepliedAt: string | null;
+  messages: IncidentMessage[];
 };
 
 export default function StudentIncidentsPage() {
@@ -51,6 +60,7 @@ export default function StudentIncidentsPage() {
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [tenantReplyText, setTenantReplyText] = useState("");
+  const [replyPhotoFiles, setReplyPhotoFiles] = useState<File[]>([]);
   const [submittingReply, setSubmittingReply] = useState(false);
   const [replyError, setReplyError] = useState<string | null>(null);
 
@@ -134,26 +144,43 @@ export default function StudentIncidentsPage() {
   };
 
   const submitReply = async () => {
-    if (!selectedReport || !tenantReplyText.trim()) return;
+    if (
+      !selectedReport ||
+      (!tenantReplyText.trim() && replyPhotoFiles.length === 0)
+    ) {
+      return;
+    }
     setReplyError(null);
     setSubmittingReply(true);
     try {
+      const imageUrls =
+        replyPhotoFiles.length > 0
+          ? await uploadDormConnectFiles(replyPhotoFiles)
+          : [];
       const res = await fetch(`/api/student/incidents/${selectedReport.id}/reply`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tenantReply: tenantReplyText }),
+        body: JSON.stringify({
+          tenantReply: tenantReplyText.trim(),
+          imageUrls,
+        }),
       });
-      const j = await res.json();
+      const j = (await res.json()) as {
+        error?: string;
+        message?: IncidentMessage;
+      };
       if (!res.ok) throw new Error(j.error || "Failed to submit reply");
-      
-      // Update local state to reflect the new reply immediately
-      setSelectedReport({
-        ...selectedReport,
-        tenantReply: tenantReplyText.trim(),
-        tenantRepliedAt: new Date().toISOString(),
-      });
+      const savedMessage = j.message;
+      if (savedMessage) {
+        setSelectedReport((current) =>
+          current
+            ? { ...current, messages: [...current.messages, savedMessage] }
+            : current
+        );
+      }
       setTenantReplyText("");
+      setReplyPhotoFiles([]);
       await load();
     } catch (e) {
       setReplyError(e instanceof Error ? e.message : "Failed to submit");
@@ -267,7 +294,7 @@ export default function StudentIncidentsPage() {
                 </label>
                 <Input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
                   multiple
                   className="h-8 cursor-pointer text-xs"
                   onChange={(e) =>
@@ -447,70 +474,108 @@ export default function StudentIncidentsPage() {
                   {selectedReport.description}
                 </p>
               </div>
-              {selectedReport.landlordReply ? (
-                <div className="space-y-4">
-                  <div className="space-y-1 rounded-md border border-amber-200 bg-amber-50 p-3">
-                    <p className="text-[0.75rem] font-semibold text-amber-900">
-                      Landlord Reply
-                    </p>
-                    <p className="whitespace-pre-wrap text-[0.7rem] text-amber-800">
-                      {selectedReport.landlordReply}
-                    </p>
-                    {selectedReport.landlordRepliedAt && (
-                      <p className="pt-1 text-[0.65rem] text-amber-700/80">
-                        Replied on {new Date(selectedReport.landlordRepliedAt).toLocaleString()}
+              <section className="space-y-3">
+                <p className="text-[0.75rem] font-semibold text-slate-900">
+                  Conversation
+                </p>
+                {selectedReport.messages.length === 0 ? (
+                  <p className="text-[0.7rem] text-muted-foreground">
+                    No replies yet.
+                  </p>
+                ) : (
+                  selectedReport.messages.map((message) => (
+                    <div
+                      key={message.id}
+                      className={`space-y-2 rounded-md border p-3 ${
+                        message.senderRole === "Landlord"
+                          ? "border-amber-200 bg-amber-50"
+                          : "ml-4 border-blue-200 bg-blue-50"
+                      }`}
+                    >
+                      <p className="text-[0.75rem] font-semibold">
+                        {message.senderRole === "Landlord" ? "Landlord" : "You"}
+                        <span className="ml-2 text-[0.65rem] font-normal text-muted-foreground">
+                          {new Date(message.createdAt).toLocaleString()}
+                        </span>
                       </p>
-                    )}
-                  </div>
-                  
-                  {selectedReport.tenantReply ? (
-                    <div className="space-y-1 rounded-md border border-blue-200 bg-blue-50 p-3 ml-4">
-                      <p className="text-[0.75rem] font-semibold text-blue-900">
-                        Your Reply
-                      </p>
-                      <p className="whitespace-pre-wrap text-[0.7rem] text-blue-800">
-                        {selectedReport.tenantReply}
-                      </p>
-                      {selectedReport.tenantRepliedAt && (
-                        <p className="pt-1 text-[0.65rem] text-blue-700/80">
-                          Replied on {new Date(selectedReport.tenantRepliedAt).toLocaleString()}
+                      {message.message ? (
+                        <p className="whitespace-pre-wrap text-[0.7rem]">
+                          {message.message}
                         </p>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-2 ml-4">
-                      {replyError && (
-                        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
-                          {replyError}
+                      ) : null}
+                      {message.imageUrls.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {message.imageUrls.map((url) => (
+                            <ProofMedia
+                              key={url}
+                              url={url}
+                              className="max-h-40 max-w-[200px] rounded object-contain"
+                            />
+                          ))}
                         </div>
                       )}
-                      <label className="text-[0.75rem] font-semibold text-slate-900">
-                        Reply to Landlord
-                      </label>
-                      <Textarea
-                        className="min-h-[80px] text-xs"
-                        value={tenantReplyText}
-                        onChange={(e) => setTenantReplyText(e.target.value)}
-                        placeholder="Type your response here..."
-                      />
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="h-7 text-xs"
-                          disabled={submittingReply || !tenantReplyText.trim()}
-                          onClick={() => void submitReply()}
-                        >
-                          {submittingReply ? (
-                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                          ) : null}
-                          Send Reply
-                        </Button>
-                      </div>
+                    </div>
+                  ))
+                )}
+              </section>
+              {selectedReport.status !== "Resolved" ? (
+                <div className="space-y-2 border-t pt-3">
+                  {replyError && (
+                    <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                      {replyError}
                     </div>
                   )}
+                  <label className="text-[0.75rem] font-semibold text-slate-900">
+                    Reply to Landlord
+                  </label>
+                  <Textarea
+                    className="min-h-[80px] text-xs"
+                    value={tenantReplyText}
+                    onChange={(e) => setTenantReplyText(e.target.value)}
+                    placeholder="Type your response here..."
+                  />
+                  <label className="text-[0.7rem] font-medium text-slate-700">
+                    Attach images (optional)
+                  </label>
+                  <Input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
+                    multiple
+                    className="h-8 cursor-pointer text-xs"
+                    onChange={(e) =>
+                      setReplyPhotoFiles(
+                        Array.from(e.target.files ?? []).slice(0, 6)
+                      )
+                    }
+                  />
+                  {replyPhotoFiles.length > 0 && (
+                    <p className="text-[0.65rem] text-muted-foreground">
+                      Attached: {replyPhotoFiles.map((file) => file.name).join(", ")}
+                    </p>
+                  )}
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-7 text-xs"
+                      disabled={
+                        submittingReply ||
+                        (!tenantReplyText.trim() && replyPhotoFiles.length === 0)
+                      }
+                      onClick={() => void submitReply()}
+                    >
+                      {submittingReply ? (
+                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                      ) : null}
+                      Send Reply
+                    </Button>
+                  </div>
                 </div>
-              ) : null}
+              ) : (
+                <p className="border-t pt-3 text-[0.7rem] text-muted-foreground">
+                  Replies are closed because this incident is resolved.
+                </p>
+              )}
               {selectedReport.imageUrls.length > 0 ? (
                 <div className="space-y-2">
                   <p className="text-[0.75rem] font-semibold text-slate-900">

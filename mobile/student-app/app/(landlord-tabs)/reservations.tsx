@@ -538,6 +538,11 @@ export default function LandlordReservationsScreen() {
                 {item.dormName} · Room {item.roomNo}
               </Text>
               <Text style={styles.meta}>{item.leasePeriod}</Text>
+              {item.rentalType === "Whole room" ? (
+                <Text style={styles.meta}>
+                  Partner&apos;s gender: {item.partnerGender ?? "Not provided"}
+                </Text>
+              ) : null}
               {item.reservationStatus === "Pending" ? (
                 <Text style={styles.meta}>
                   Awaiting your confirmation; this is not an active stay.

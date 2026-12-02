@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import {
   Alert,
   FlatList,
+  Image,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -16,6 +17,8 @@ import {
   type IncidentRoom,
   formatSignInError,
 } from "@/lib/api";
+import { resolveMediaUrl } from "@/lib/config";
+import { pickImagesFromLibrary, uploadMobileImages } from "@/lib/landlord-rooms";
 import { KeyboardAwareModal } from "@/components/keyboard-aware-modal";
 import { SelectField } from "@/components/select-field";
 import {
@@ -42,9 +45,15 @@ export default function IncidentsTab() {
   const [roomId, setRoomId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [reportPhotoFiles, setReportPhotoFiles] = useState<
+    { uri: string; fileName: string; mimeType: string }[]
+  >([]);
   const [saving, setSaving] = useState(false);
   const [replyReportId, setReplyReportId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
+  const [replyPhotoFiles, setReplyPhotoFiles] = useState<
+    { uri: string; fileName: string; mimeType: string }[]
+  >([]);
   const [sendingReply, setSendingReply] = useState(false);
 
   const load = useCallback(async () => {
@@ -82,6 +91,7 @@ export default function IncidentsTab() {
     setShowForm(false);
     setTitle("");
     setDescription("");
+    setReportPhotoFiles([]);
   };
 
   const openForm = () => {
@@ -97,6 +107,10 @@ export default function IncidentsTab() {
     }
     setSaving(true);
     try {
+      const imageUrls =
+        reportPhotoFiles.length > 0
+          ? await uploadMobileImages(token, reportPhotoFiles)
+          : [];
       await apiRequest("/api/student/incidents", {
         method: "POST",
         token,
@@ -104,7 +118,7 @@ export default function IncidentsTab() {
           roomId: roomId || undefined,
           title: title.trim(),
           description: description.trim(),
-          imageUrls: [],
+          imageUrls,
         },
       });
       closeForm();
@@ -122,19 +136,24 @@ export default function IncidentsTab() {
 
   const submitReply = async () => {
     if (!token || !replyReportId) return;
-    if (!replyText.trim()) {
-      Alert.alert("Missing", "Enter your reply.");
+    if (!replyText.trim() && replyPhotoFiles.length === 0) {
+      Alert.alert("Missing", "Enter a reply or attach an image.");
       return;
     }
     setSendingReply(true);
     try {
+      const imageUrls =
+        replyPhotoFiles.length > 0
+          ? await uploadMobileImages(token, replyPhotoFiles)
+          : [];
       await apiRequest(`/api/student/incidents/${replyReportId}/reply`, {
         method: "POST",
         token,
-        body: { tenantReply: replyText.trim() },
+        body: { tenantReply: replyText.trim(), imageUrls },
       });
       setReplyReportId(null);
       setReplyText("");
+      setReplyPhotoFiles([]);
       await load();
       Alert.alert("Sent", "Your reply was sent.");
     } catch (e) {
@@ -205,55 +224,74 @@ export default function IncidentsTab() {
               tone={
                 item.status === "Resolved"
                   ? "success"
-                  : item.landlordReply
+                  : item.messages.length > 0
                     ? "success"
                     : "warning"
               }
             />
             <Text style={styles.body}>{item.description}</Text>
-            {item.landlordReply ? (
-              <View style={styles.replyBox}>
-                <Text style={styles.replyLabel}>
-                  Landlord reply
-                  {item.landlordName ? ` · ${item.landlordName}` : ""}
-                  {item.landlordRepliedAt
-                    ? ` · ${new Date(item.landlordRepliedAt).toLocaleDateString()}`
-                    : ""}
-                </Text>
-                <Text style={styles.replyBody}>{item.landlordReply}</Text>
-
-                {item.tenantReply ? (
-                  <View style={styles.tenantReplyBox}>
+            {item.imageUrls.length > 0 ? (
+              <View style={styles.photos}>
+                {item.imageUrls.map((url) => {
+                  const uri = resolveMediaUrl(url);
+                  return uri ? (
+                    <Image key={url} source={{ uri }} style={styles.photo} />
+                  ) : null;
+                })}
+              </View>
+            ) : null}
+            <View style={styles.replyBox}>
+              <Text style={styles.replyLabel}>Conversation</Text>
+              {item.messages.length === 0 ? (
+                <Text style={styles.waitingBody}>No replies yet.</Text>
+              ) : (
+                item.messages.map((message) => (
+                  <View
+                    key={message.id}
+                    style={
+                      message.senderRole === "Landlord"
+                        ? styles.message
+                        : styles.tenantReplyBox
+                    }
+                  >
                     <Text style={styles.tenantReplyLabel}>
-                      Your reply
-                      {item.tenantRepliedAt
-                        ? ` · ${new Date(item.tenantRepliedAt).toLocaleDateString()}`
-                        : ""}
+                      {message.senderRole === "Landlord" ? "Landlord" : "You"} ·{" "}
+                      {new Date(message.createdAt).toLocaleString()}
                     </Text>
-                    <Text style={styles.replyBody}>{item.tenantReply}</Text>
+                    {message.message ? (
+                      <Text style={styles.replyBody}>{message.message}</Text>
+                    ) : null}
+                    {message.imageUrls.map((url) => {
+                      const uri = resolveMediaUrl(url);
+                      return uri ? (
+                        <Image
+                          key={url}
+                          source={{ uri }}
+                          style={styles.photo}
+                        />
+                      ) : null;
+                    })}
                   </View>
-                ) : (
-                  <View style={{ marginTop: 10 }}>
-                    <Button 
-                      label="Reply to Landlord" 
-                      variant="outline" 
-                      onPress={() => {
-                        setReplyReportId(item.id);
-                        setReplyText("");
-                      }}
-                    />
-                  </View>
-                )}
-              </View>
-            ) : (
-              <View style={styles.waitingBox}>
-                <Text style={styles.waitingLabel}>Waiting for landlord reply</Text>
+                ))
+              )}
+              {item.status !== "Resolved" ? (
+                <View style={{ marginTop: 10 }}>
+                  <Button
+                    label="Reply"
+                    variant="outline"
+                    onPress={() => {
+                      setReplyReportId(item.id);
+                      setReplyText("");
+                      setReplyPhotoFiles([]);
+                    }}
+                  />
+                </View>
+              ) : (
                 <Text style={styles.waitingBody}>
-                  Your landlord will respond here. Pull to refresh after they
-                  reply.
+                  Replies are closed because this incident is resolved.
                 </Text>
-              </View>
-            )}
+              )}
+            </View>
           </Card>
         )}
       />
@@ -291,6 +329,23 @@ export default function IncidentsTab() {
               multiline
               style={styles.textArea}
             />
+            <Button
+              label="Attach photos"
+              variant="outline"
+              onPress={() => {
+                void pickImagesFromLibrary(6).then((photos) => {
+                  if (photos.length > 0) {
+                    setReportPhotoFiles((current) => [...current, ...photos]);
+                  }
+                });
+              }}
+            />
+            {reportPhotoFiles.map((photo, index) => (
+              <View key={`${photo.uri}-${index}`} style={styles.photoPreview}>
+                <Image source={{ uri: photo.uri }} style={styles.photo} />
+                <Text style={styles.meta}>{photo.fileName}</Text>
+              </View>
+            ))}
             <View style={styles.modalActions}>
               <Button
                 label="Submit report"
@@ -327,12 +382,30 @@ export default function IncidentsTab() {
           multiline
           style={styles.textArea}
         />
+        <Button
+          label="Attach photos"
+          variant="outline"
+          onPress={() => {
+            void pickImagesFromLibrary(6).then((photos) => {
+              if (photos.length > 0) {
+                setReplyPhotoFiles((current) => [...current, ...photos]);
+              }
+            });
+          }}
+        />
+        {replyPhotoFiles.map((photo, index) => (
+          <View key={`${photo.uri}-${index}`} style={styles.photoPreview}>
+            <Image source={{ uri: photo.uri }} style={styles.photo} />
+            <Text style={styles.meta}>{photo.fileName}</Text>
+          </View>
+        ))}
         <View style={styles.modalActions}>
           <Button
             label="Send Reply"
             fullWidth
             onPress={() => void submitReply()}
             loading={sendingReply}
+            disabled={!replyText.trim() && replyPhotoFiles.length === 0}
           />
         </View>
       </KeyboardAwareModal>
@@ -349,6 +422,14 @@ const styles = StyleSheet.create({
   reportTitle: { fontSize: 15, fontWeight: "600", color: colors.text },
   meta: { fontSize: 12, color: "#64748b", marginTop: 4 },
   body: { fontSize: 14, color: "#334155", marginTop: 8, lineHeight: 20 },
+  photos: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  photo: {
+    width: 120,
+    height: 90,
+    borderRadius: 8,
+    backgroundColor: "#f1f5f9",
+  },
+  photoPreview: { flexDirection: "row", alignItems: "center", gap: 8 },
   replyBox: {
     marginTop: 10,
     padding: 10,
@@ -360,6 +441,12 @@ const styles = StyleSheet.create({
   replyLabel: { fontSize: 11, fontWeight: "600", color: colors.sky, marginBottom: 4 },
   replyBody: { fontSize: 13, color: "#334155", lineHeight: 19 },
   tenantReplyBox: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#bae6fd",
+  },
+  message: {
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,

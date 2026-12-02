@@ -36,6 +36,30 @@ function collectFormAttachmentUrls(formData: unknown): string[] {
   return urls;
 }
 
+function readInspectionProofPhotos(
+  formData: unknown
+): { fileName: string; url: string }[] {
+  if (!formData || typeof formData !== "object") return [];
+  const photos = (formData as Record<string, unknown>)
+    .inspection_proof_photos;
+  if (!Array.isArray(photos)) return [];
+  return photos.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const photo = item as Record<string, unknown>;
+    const url = typeof photo.url === "string" ? photo.url.trim() : "";
+    if (!url) return [];
+    return [
+      {
+        url,
+        fileName:
+          typeof photo.fileName === "string" && photo.fileName.trim()
+            ? photo.fileName.trim()
+            : "Inspection photo",
+      },
+    ];
+  });
+}
+
 function collectSubmittedDocuments(
   formData: unknown
 ): { name: string; url: string }[] {
@@ -409,6 +433,10 @@ export default function OsaAccreditationPage() {
     typeof requestInspectionFormData.inspection_prepared_by_role === "string"
       ? requestInspectionFormData.inspection_prepared_by_role.trim()
       : "Staff";
+  const savedInspectionProofPhotos = useMemo(
+    () => readInspectionProofPhotos(requestDetailFormData),
+    [requestDetailFormData]
+  );
   const selectedAttachmentUrl =
     selectedAttachmentIndex === null
       ? null
@@ -1638,6 +1666,38 @@ export default function OsaAccreditationPage() {
                       );
                     })}
                   </ul>
+                )}
+              </section>
+
+              <section className="space-y-2 border-t pt-3">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Inspection proof photos
+                </h3>
+                {requestDetailLoading ? (
+                  <p className="text-xs text-muted-foreground">
+                    Loading inspection photos…
+                  </p>
+                ) : savedInspectionProofPhotos.length > 0 ? (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {savedInspectionProofPhotos.map((photo) => (
+                      <div
+                        key={photo.url}
+                        className="space-y-1 rounded-md border border-slate-200 bg-slate-50 p-2"
+                      >
+                        <p className="truncate text-[0.7rem] font-medium text-slate-800">
+                          {photo.fileName}
+                        </p>
+                        <ProofMedia
+                          url={photo.url}
+                          className="max-h-48 w-full rounded object-contain"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    No inspection photos were attached.
+                  </p>
                 )}
               </section>
 

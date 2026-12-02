@@ -127,6 +127,11 @@ export async function GET() {
         if (!d.next_payment_due_date) continue;
         const due = new Date(d.next_payment_due_date);
         due.setHours(0, 0, 0, 0);
+        const dueDateStr = due.toISOString().slice(0, 10);
+        const dueMonth = schedule.find(
+          (month) => month.dueDate.slice(0, 10) === dueDateStr
+        );
+        if (dueMonth?.reminderSentAt) continue;
         const diff = Math.round(
           (due.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)
         );

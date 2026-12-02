@@ -178,6 +178,14 @@ export default function TenantPaymentsScreen() {
                     : "warning"
               }
             />
+            {item.paidAt ? (
+              <Text style={styles.meta}>Paid on: {item.paidAt}</Text>
+            ) : null}
+            {item.status === "Paid" ? (
+              <Text style={styles.meta}>
+                  Confirmed on: {item.confirmedAt ?? "Not recorded"}
+              </Text>
+            ) : null}
             <View style={styles.cardActions}>
               {item.status === "Pending" ? (
                 <Pressable

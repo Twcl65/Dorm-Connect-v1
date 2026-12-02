@@ -42,6 +42,7 @@ type Payment = {
   landlordProofUrl?: string;
   referenceNo?: string;
   paidAt?: string;
+  confirmedAt?: string;
   leasePeriod?: string;
   scheduleMonthNumber?: number;
   leaseMonthLabel?: string;
@@ -388,7 +389,22 @@ export default function StudentPaymentsPage() {
                         ₱{payment.amount.toLocaleString()}
                       </TableCell>
                       <TableCell className="text-xs text-slate-700">
-                        {payment.leaseMonthLabel ?? (payment.scheduleMonthNumber ? `Month ${payment.scheduleMonthNumber}` : formatMonthYear(payment.date))}
+                        <p>
+                          {payment.leaseMonthLabel ??
+                            (payment.scheduleMonthNumber
+                              ? `Month ${payment.scheduleMonthNumber}`
+                              : formatMonthYear(payment.date))}
+                        </p>
+                        {payment.paidAt ? (
+                          <p className="mt-1 text-[0.65rem] text-muted-foreground">
+                            Paid on: {payment.paidAt}
+                          </p>
+                        ) : null}
+                        {payment.status === "Paid" ? (
+                          <p className="text-[0.65rem] text-muted-foreground">
+                            Confirmed on: {payment.confirmedAt ?? "Not recorded"}
+                          </p>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-xs text-slate-700">
                         {payment.method}
@@ -554,8 +570,12 @@ export default function StudentPaymentsPage() {
                           ₱{selectedPayment.amount.toLocaleString()}
                         </span>
                       </p>
-                      {selectedPayment.paidAt ? (
-                        <p>Paid on: {selectedPayment.paidAt}</p>
+                      <p>Paid on: {selectedPayment.paidAt ?? "Not recorded"}</p>
+                      {selectedPayment.status === "Paid" ? (
+                        <p>
+                          Confirmed on:{" "}
+                          {selectedPayment.confirmedAt ?? "Not recorded"}
+                        </p>
                       ) : null}
                       {selectedPayment.referenceNo ? (
                         <p>Reference: {selectedPayment.referenceNo}</p>

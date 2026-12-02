@@ -6,6 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { uploadDormConnectFiles } from "@/lib/upload-file-client";
+
+type IncidentMessage = {
+  id: string;
+  senderRole: "Student" | "Landlord";
+  message: string;
+  imageUrls: string[];
+  createdAt: string;
+};
 
 type Report = {
   id: string;
@@ -21,6 +30,7 @@ type Report = {
   landlordRepliedAt?: string | null;
   tenantReply?: string | null;
   tenantRepliedAt?: string | null;
+  messages: IncidentMessage[];
 };
 
 export type LandlordIncidentsPanelProps = {
@@ -35,6 +45,9 @@ export function LandlordIncidentsPanel({
   const [error, setError] = useState<string | null>(null);
   const [updating, setUpdating] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState<Record<string, string>>({});
+  const [replyPhotoFiles, setReplyPhotoFiles] = useState<
+    Record<string, File[]>
+  >({});
 
   const load = useCallback(async () => {
     setError(null);
@@ -57,21 +70,25 @@ export function LandlordIncidentsPanel({
     void load();
   }, [load]);
 
-  const sendReply = async (id: string, existingReply?: string) => {
-    const reply = (replyDraft[id] ?? existingReply ?? "").trim();
-    if (!reply) return;
+  const sendReply = async (id: string) => {
+    const reply = (replyDraft[id] ?? "").trim();
+    const files = replyPhotoFiles[id] ?? [];
+    if (!reply && files.length === 0) return;
     setUpdating(id);
     setError(null);
     try {
+      const imageUrls =
+        files.length > 0 ? await uploadDormConnectFiles(files) : [];
       const res = await fetch(`/api/landlord/incidents/${id}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reply }),
+        body: JSON.stringify({ reply, imageUrls }),
       });
       const j = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(j.error ?? "Reply failed");
       setReplyDraft((prev) => ({ ...prev, [id]: "" }));
+      setReplyPhotoFiles((prev) => ({ ...prev, [id]: [] }));
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Reply failed");
@@ -196,23 +213,49 @@ export function LandlordIncidentsPanel({
                   </div>
                 )}
                 
-                {r.landlordReply ? (
-                  <div className="space-y-4">
-                    <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950">
-                      <p className="font-semibold text-sky-800">Your Reply <span className="text-[0.65rem] font-normal text-sky-700">({new Date(r.landlordRepliedAt!).toLocaleString()})</span></p>
-                      <p className="mt-1 whitespace-pre-wrap">{r.landlordReply}</p>
-                    </div>
-
-                    {r.tenantReply && (
-                      <div className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-950 ml-4">
-                        <p className="font-semibold text-blue-800">Tenant Reply <span className="text-[0.65rem] font-normal text-blue-700">({new Date(r.tenantRepliedAt!).toLocaleString()})</span></p>
-                        <p className="mt-1 whitespace-pre-wrap">{r.tenantReply}</p>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-slate-800">
+                    Conversation
+                  </p>
+                  {r.messages.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No replies yet.</p>
+                  ) : (
+                    r.messages.map((message) => (
+                      <div
+                        key={message.id}
+                        className={`space-y-2 rounded-md border px-3 py-2 text-xs ${
+                          message.senderRole === "Landlord"
+                            ? "border-sky-200 bg-sky-50 text-sky-950"
+                            : "ml-4 border-blue-200 bg-blue-50 text-blue-950"
+                        }`}
+                      >
+                        <p className="font-semibold">
+                          {message.senderRole === "Landlord" ? "You" : "Tenant"}
+                          <span className="ml-2 text-[0.65rem] font-normal text-muted-foreground">
+                            {new Date(message.createdAt).toLocaleString()}
+                          </span>
+                        </p>
+                        {message.message ? (
+                          <p className="whitespace-pre-wrap">{message.message}</p>
+                        ) : null}
+                        {message.imageUrls.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {message.imageUrls.map((url) => (
+                              <img
+                                key={url}
+                                src={url}
+                                alt="Incident attachment"
+                                className="h-24 max-w-36 rounded border object-cover"
+                              />
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                ) : null}
+                    ))
+                  )}
+                </div>
 
-                {r.landlordReply || r.tenantReply ? null : (
+                {r.status !== "Resolved" ? (
                   <div className="space-y-2 mt-2">
                     <Textarea
                       placeholder="Type a reply to the student…"
@@ -222,12 +265,39 @@ export function LandlordIncidentsPanel({
                         setReplyDraft((prev) => ({ ...prev, [r.id]: e.target.value }))
                       }
                     />
+                    <label className="text-[0.7rem] font-medium text-slate-700">
+                      Attach images (optional)
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
+                      multiple
+                      className="h-8 w-full cursor-pointer text-xs"
+                      onChange={(e) =>
+                        setReplyPhotoFiles((prev) => ({
+                          ...prev,
+                          [r.id]: Array.from(e.target.files ?? []).slice(0, 6),
+                        }))
+                      }
+                    />
+                    {(replyPhotoFiles[r.id] ?? []).length > 0 && (
+                      <p className="text-[0.65rem] text-muted-foreground">
+                        Attached:{" "}
+                        {(replyPhotoFiles[r.id] ?? [])
+                          .map((file) => file.name)
+                          .join(", ")}
+                      </p>
+                    )}
                     <div className="flex justify-end">
                       <Button
                         type="button"
                         size="sm"
                         className="h-7 text-[0.7rem]"
-                        disabled={updating === r.id || !(replyDraft[r.id] ?? "").trim()}
+                        disabled={
+                          updating === r.id ||
+                          (!(replyDraft[r.id] ?? "").trim() &&
+                            (replyPhotoFiles[r.id] ?? []).length === 0)
+                        }
                         onClick={() => void sendReply(r.id)}
                       >
                         {updating === r.id ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
@@ -235,20 +305,26 @@ export function LandlordIncidentsPanel({
                       </Button>
                     </div>
                   </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Replies are closed because this incident is resolved.
+                  </p>
                 )}
 
                 {r.status !== "Resolved" ? (
                   <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-[0.7rem]"
-                      disabled={updating === r.id}
-                      onClick={() => void setStatus(r.id, "Acknowledged")}
-                    >
-                      Acknowledge
-                    </Button>
+                    {r.status !== "Acknowledged" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[0.7rem]"
+                        disabled={updating === r.id}
+                        onClick={() => void setStatus(r.id, "Acknowledged")}
+                      >
+                        Acknowledge
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       size="sm"

@@ -273,7 +273,12 @@ export default function PaymentsScreen() {
                 <Text style={styles.meta}>{item.leasePeriod}</Text>
               ) : null}
               {item.paidAt ? (
-                <Text style={styles.meta}>Paid: {item.paidAt}</Text>
+                <Text style={styles.meta}>Paid on: {item.paidAt}</Text>
+              ) : null}
+              {item.status === "Paid" ? (
+                <Text style={styles.meta}>
+                  Confirmed on: {item.confirmedAt ?? "Not recorded"}
+                </Text>
               ) : null}
               {item.referenceNo ? (
                 <Text style={styles.meta}>Ref: {item.referenceNo}</Text>

@@ -143,20 +143,47 @@ export async function POST(req: Request) {
       ? `reservation_id = $1::uuid`
       : `tenant_lease_id = $1::uuid`;
 
-    await insertNotification(
-      pool,
-      studentUserId,
-      "Payment reminder",
-      message,
-      "payment"
-    );
-
-    await pool.query(
+    const { rows: claimed } = await pool.query<{ id: string }>(
       `UPDATE public.payment_due_dates
        SET reminder_sent_at = now(), updated_at = now()
-       WHERE ${where} AND month_number = $2`,
+       WHERE ${where}
+         AND month_number = $2
+         AND status = 'Not Yet Paid'
+         AND reminder_sent_at IS NULL
+       RETURNING id`,
       [scheduleId, monthNumber]
     );
+    if (!claimed[0]) {
+      return NextResponse.json(
+        { error: "Already notified for this month.", alreadyNotified: true },
+        { status: 409 }
+      );
+    }
+
+    try {
+      await insertNotification(
+        pool,
+        studentUserId,
+        "Payment reminder",
+        message,
+        "payment"
+      );
+    } catch (error) {
+      try {
+        await pool.query(
+          `UPDATE public.payment_due_dates
+           SET reminder_sent_at = NULL, updated_at = now()
+           WHERE id = $1::uuid`,
+          [claimed[0].id]
+        );
+      } catch (resetError) {
+        console.error(
+          "[payment-reminder] Failed to release reminder after notification error:",
+          resetError
+        );
+      }
+      throw error;
+    }
 
     await pool.query(
       `INSERT INTO public.landlord_activity_log (owner_user_id, description)

@@ -65,6 +65,8 @@ type Payment = {
   referenceNo?: string;
   proofOfPaymentUrl?: string;
   date?: string;
+  paidAt?: string;
+  confirmedAt?: string;
   periodLabel?: string;
   tenantLeaseId?: string;
   reservationId?: string;
@@ -632,8 +634,18 @@ export function LandlordPaymentsPanel({
                   <TableCell className="text-xs text-slate-600">
                     {formatPaymentSourceLabel(p.source)}
                   </TableCell>
-                  <TableCell className="text-xs text-slate-700 whitespace-nowrap">
-                    {p.periodLabel ?? "—"}
+                  <TableCell className="text-xs text-slate-700">
+                    <p className="whitespace-nowrap">{p.periodLabel ?? "—"}</p>
+                    {p.paidAt ? (
+                      <p className="mt-1 whitespace-nowrap text-[0.65rem] text-muted-foreground">
+                        Paid on: {p.paidAt}
+                      </p>
+                    ) : null}
+                    {p.status === "Paid" ? (
+                      <p className="whitespace-nowrap text-[0.65rem] text-muted-foreground">
+                        Confirmed on: {p.confirmedAt ?? "Not recorded"}
+                      </p>
+                    ) : null}
                   </TableCell>
                   <TableCell className="text-xs text-slate-700">{p.roomNo}</TableCell>
                   <TableCell className="text-sm font-medium text-slate-800">
@@ -1061,14 +1073,20 @@ export function LandlordPaymentsPanel({
                     {selectedPayment.roomNo}
                   </span>
                 </p>
-                {selectedPayment.date && (
+                <p className="text-[0.7rem] text-muted-foreground">
+                  Paid on:{" "}
+                  <span className="font-medium text-slate-900">
+                    {selectedPayment.paidAt ?? "Not recorded"}
+                  </span>
+                </p>
+                {selectedPayment.status === "Paid" ? (
                   <p className="text-[0.7rem] text-muted-foreground">
-                    Paid on:{" "}
+                    Confirmed on:{" "}
                     <span className="font-medium text-slate-900">
-                      {selectedPayment.date}
+                      {selectedPayment.confirmedAt ?? "Not recorded"}
                     </span>
                   </p>
-                )}
+                ) : null}
                 {selectedPayment.periodLabel && (
                   <p className="text-[0.7rem] text-muted-foreground">
                     Paid for:{" "}
@@ -1449,7 +1467,17 @@ export function LandlordPaymentsPanel({
                             {formatPaymentSourceLabel(p.source)}
                           </TableCell>
                           <TableCell className="text-xs text-slate-700 whitespace-nowrap">
-                            {p.periodLabel ?? "—"}
+                            <p>{p.periodLabel ?? "—"}</p>
+                            {p.paidAt ? (
+                              <p className="mt-1 text-[0.65rem] text-muted-foreground">
+                                Paid on: {p.paidAt}
+                              </p>
+                            ) : null}
+                            {p.status === "Paid" ? (
+                              <p className="text-[0.65rem] text-muted-foreground">
+                                Confirmed on: {p.confirmedAt ?? "Not recorded"}
+                              </p>
+                            ) : null}
                           </TableCell>
                           <TableCell className="text-xs text-slate-700">{p.roomNo}</TableCell>
                           <TableCell className="text-sm font-medium text-slate-800">

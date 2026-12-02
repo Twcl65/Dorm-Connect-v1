@@ -29,9 +29,23 @@ export async function GET() {
       landlord_replied_at: Date | null;
       tenant_reply: string | null;
       tenant_replied_at: Date | null;
+      messages: unknown;
     }>(
       `SELECT r.id, r.title, r.description, r.status, r.image_urls, r.created_at,
               r.landlord_reply, r.landlord_replied_at, r.tenant_reply, r.tenant_replied_at,
+              COALESCE((
+                SELECT jsonb_agg(
+                  jsonb_build_object(
+                    'id', m.id,
+                    'senderRole', m.sender_role,
+                    'message', m.message,
+                    'imageUrls', m.image_urls,
+                    'createdAt', m.created_at
+                  ) ORDER BY m.created_at, m.id
+                )
+                FROM public.dorm_incident_report_messages m
+                WHERE m.incident_report_id = r.id
+              ), '[]'::jsonb) AS messages,
               lr.room_no, p.name AS property_name, u.full_name AS landlord_name
        FROM public.dorm_incident_reports r
        LEFT JOIN public.landlord_rooms lr ON lr.id = r.room_id
@@ -62,6 +76,7 @@ export async function GET() {
         tenantRepliedAt: x.tenant_replied_at
           ? new Date(x.tenant_replied_at).toISOString()
           : null,
+        messages: Array.isArray(x.messages) ? x.messages : [],
       })),
     });
   } catch (e) {

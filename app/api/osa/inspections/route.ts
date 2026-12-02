@@ -24,6 +24,34 @@ type FollowupDocument = {
   mimeType: string;
 };
 
+type InspectionProofPhoto = {
+  fileName: string;
+  url: string;
+  mimeType: string;
+};
+
+function readInspectionProofPhotos(value: unknown): InspectionProofPhoto[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const photo = item as Record<string, unknown>;
+    const url = typeof photo.url === "string" ? photo.url.trim() : "";
+    const mimeType =
+      typeof photo.mimeType === "string" ? photo.mimeType.trim() : "";
+    if (!url || !mimeType.toLowerCase().startsWith("image/")) return [];
+    return [
+      {
+        url,
+        mimeType,
+        fileName:
+          typeof photo.fileName === "string" && photo.fileName.trim()
+            ? photo.fileName.trim()
+            : "Inspection photo",
+      },
+    ];
+  });
+}
+
 function readStaffFollowupDocuments(formData: unknown): FollowupDocument[] {
   if (!formData || typeof formData !== "object") return [];
   const data = formData as Record<string, unknown>;
@@ -150,10 +178,14 @@ export async function GET() {
           completed && r.completed_at
             ? new Date(r.completed_at).toISOString()
             : null,
-        checklist: mergeChecklist(
-          reopenedAfterDocuments
-            ? null
-            : (r.checklist as Record<string, boolean> | null)
+        checklist: mergeChecklist(r.checklist as Record<string, boolean> | null),
+        isFollowupInspection: reopenedAfterDocuments,
+        inspectionProofPhotos: readInspectionProofPhotos(
+          r.form_data &&
+            typeof r.form_data === "object" &&
+            "inspection_proof_photos" in r.form_data
+            ? (r.form_data as Record<string, unknown>).inspection_proof_photos
+            : null
         ),
         landlordDeclaration: parseLandlordSafetyDeclaration(r.form_data),
         followupDocuments: readStaffFollowupDocuments(r.form_data),
@@ -198,6 +230,7 @@ export async function POST(req: Request) {
       checklist?: Record<string, boolean>;
       notes?: string;
       holdReason?: string;
+      proofPhotos?: unknown;
     };
     const accId = (body.accreditationRequestId ?? "").trim();
     const result =
@@ -234,26 +267,17 @@ export async function POST(req: Request) {
     }
 
     const checklist = mergeChecklist(body.checklist);
-    const allChecked = OSA_INSPECTION_CHECKLIST.every(
-      (item) => checklist[item.key]
-    );
-    if (result === "Recommended for Approval" && !allChecked) {
-      return NextResponse.json(
-        {
-          error:
-            "All checklist items must be verified before recommending for approval.",
-        },
-        { status: 400 }
-      );
-    }
 
     const pool = await getPool();
     const { rows: acc } = await pool.query<{
       owner_user_id: string;
       dorm_name: string;
       status: string;
+      form_data: unknown;
     }>(
-      `SELECT owner_user_id, dorm_name, status FROM public.landlord_accreditation_requests WHERE id = $1::uuid`,
+      `SELECT owner_user_id, dorm_name, status, form_data
+       FROM public.landlord_accreditation_requests
+       WHERE id = $1::uuid`,
       [accId]
     );
     const a = acc[0];
@@ -261,8 +285,36 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Accreditation not found." }, { status: 404 });
     }
 
-    const { rows: insp } = await pool.query<{ id: string; completed_at: Date | null }>(
-      `SELECT id, completed_at
+    const currentFormData =
+      a.form_data && typeof a.form_data === "object"
+        ? (a.form_data as Record<string, unknown>)
+        : {};
+    const existingProofPhotos = readInspectionProofPhotos(
+      currentFormData.inspection_proof_photos
+    );
+    const submittedProofPhotos = readInspectionProofPhotos(body.proofPhotos);
+    if (result === "Rejected" && submittedProofPhotos.length > 0) {
+      return NextResponse.json(
+        { error: "Inspection photos can only be attached to Hold or Recommended results." },
+        { status: 400 }
+      );
+    }
+    const inspectionProofPhotos = [
+      ...existingProofPhotos,
+      ...(result === "Hold" || result === "Recommended for Approval"
+        ? submittedProofPhotos
+        : []),
+    ].filter(
+      (photo, index, photos) =>
+        photos.findIndex((candidate) => candidate.url === photo.url) === index
+    );
+
+    const { rows: insp } = await pool.query<{
+      id: string;
+      completed_at: Date | null;
+      checklist: Record<string, boolean> | null;
+    }>(
+      `SELECT id, completed_at, checklist
        FROM public.os_accredit_inspections
        WHERE accreditation_request_id = $1::uuid
          AND (
@@ -277,6 +329,26 @@ export async function POST(req: Request) {
       [accId, a.status === "Scheduled for Inspection"]
     );
     const inspId = insp[0]?.id;
+    if (insp[0]?.completed_at) {
+      for (const item of OSA_INSPECTION_CHECKLIST) {
+        checklist[item.key] =
+          checklist[item.key] || insp[0].checklist?.[item.key] === true;
+      }
+    }
+
+    const allChecked = OSA_INSPECTION_CHECKLIST.every(
+      (item) => checklist[item.key]
+    );
+    if (result === "Recommended for Approval" && !allChecked) {
+      return NextResponse.json(
+        {
+          error:
+            "All checklist items must be verified before recommending for approval.",
+        },
+        { status: 400 }
+      );
+    }
+
     if (inspId) {
       await pool.query(
         `UPDATE public.os_accredit_inspections
@@ -325,6 +397,7 @@ export async function POST(req: Request) {
           inspection_result: result,
           inspection_notes: notes,
           inspection_checklist: checklist,
+          inspection_proof_photos: inspectionProofPhotos,
           inspection_prepared_by: session.name,
           inspection_prepared_by_role: session.role,
           inspection_prepared_by_user_id: session.sub,

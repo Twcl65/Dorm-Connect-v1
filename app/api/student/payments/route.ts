@@ -81,6 +81,7 @@ export async function GET() {
       status: string;
       created_at: Date;
       paid_at: Date | null;
+      confirmed_at: Date | null;
       receipt_url: string | null;
       proof_image_url: string | null;
       reservation_id: string | null;
@@ -104,6 +105,7 @@ export async function GET() {
       schedule_month_number: number | null;
     }>(
       `SELECT pay.id, pay.amount::text, pay.method, pay.status, pay.created_at, pay.paid_at,
+              pay.confirmed_at,
               pay.receipt_url, pay.proof_image_url, pay.description, pay.reservation_id,
               pay.schedule_month_number,
               p.name AS property_name, r.room_no,
@@ -136,6 +138,7 @@ export async function GET() {
       status: string;
       created_at: Date;
       paid_on: string | null;
+      confirmed_at: Date | null;
       proof_url: string | null;
       reference_no: string | null;
       property_name: string | null;
@@ -160,6 +163,7 @@ export async function GET() {
       `WITH ${MATCHED_STUDENT_LANDLORD_PAYMENTS_CTE}
        SELECT DISTINCT ON (lp.id)
               lp.id, lp.amount::text, lp.method, lp.status, lp.created_at,
+              lp.confirmed_at,
               lp.paid_on::text, lp.proof_url, lp.reference_no, lp.entry_source, lp.schedule_month_number,
               p.name AS property_name, r.room_no,
               s.lease_start::text AS lease_start, s.lease_end::text AS lease_end,
@@ -280,6 +284,7 @@ export async function GET() {
         paidAt: x.paid_at
           ? new Date(x.paid_at).toLocaleString()
           : undefined,
+        confirmedAt: x.confirmed_at?.toLocaleString(),
         leasePeriod,
         scheduleMonthNumber: x.schedule_month_number ?? undefined,
         leaseMonthLabel: getScheduleMonthLabel(x.lease_start, x.schedule_month_number) ?? undefined,
@@ -379,6 +384,7 @@ export async function GET() {
         landlordProofUrl: x.proof_url ?? undefined,
         referenceNo: x.reference_no ?? undefined,
         paidAt: paidAtTs,
+        confirmedAt: x.confirmed_at?.toLocaleString(),
         leasePeriod,
       };
     });

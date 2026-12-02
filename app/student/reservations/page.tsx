@@ -42,6 +42,7 @@ type Reservation = {
   monthlyRent: number;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
+  partnerGender?: "Male" | "Female" | "Other" | null;
   location: string;
   landlord: string;
   gcashAccountName?: string | null;
@@ -764,6 +765,14 @@ export default function StudentReservationsPage() {
                       : "Bedspace"}
                   </span>
                 </p>
+                {selectedReservation.rentalType === "Whole room" ? (
+                  <p className="text-muted-foreground">
+                    Partner&apos;s gender:{" "}
+                    <span className="font-medium text-slate-900">
+                      {selectedReservation.partnerGender ?? "Not provided"}
+                    </span>
+                  </p>
+                ) : null}
                 <p className="text-muted-foreground">
                   Monthly rent:{" "}
                   <span className="font-semibold text-slate-900">

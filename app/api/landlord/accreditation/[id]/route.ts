@@ -564,10 +564,6 @@ export async function PATCH(req: Request, context: Ctx) {
         const reopened = await client.query(
           `UPDATE public.os_accredit_inspections AS inspection
            SET scheduled_for = CURRENT_DATE,
-               completed_at = NULL,
-               result = NULL,
-               checklist = '{}'::jsonb,
-               notes = '',
                updated_at = now()
            FROM (
              SELECT id

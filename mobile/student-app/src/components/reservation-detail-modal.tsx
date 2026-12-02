@@ -279,6 +279,16 @@ export function ReservationDetailModal({
                         value: `₱${(reservation.monthlyRent * 3).toLocaleString()}`,
                       },
                     ],
+                    ...(reservation.rentalType === "Whole room"
+                      ? [
+                          [
+                          {
+                            label: "Partner's gender",
+                            value: reservation.partnerGender ?? "Not provided",
+                          },
+                          ],
+                        ]
+                      : []),
                   ]}
                 />
               </Card>

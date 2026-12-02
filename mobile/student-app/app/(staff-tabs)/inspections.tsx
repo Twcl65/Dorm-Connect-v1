@@ -19,6 +19,7 @@ import {
   apiRequest,
   formatSignInError,
 } from "@/lib/api";
+import { pickImagesFromLibrary, uploadMobileImages } from "@/lib/landlord-rooms";
 import {
   Badge,
   Button,
@@ -32,6 +33,11 @@ import {
 import { useAuth } from "@/context/AuthContext";
 
 type ChecklistItem = { key: string; label: string; category: string };
+type InspectionProofPhoto = {
+  fileName: string;
+  url: string;
+  mimeType: string;
+};
 type Inspection = {
   accreditationRequestId: string;
   inspectionId: string | null;
@@ -46,6 +52,8 @@ type Inspection = {
   notes: string;
   completedAt: string | null;
   checklist: Record<string, boolean>;
+  isFollowupInspection: boolean;
+  inspectionProofPhotos: InspectionProofPhoto[];
   followupDocuments?: { fileName: string; url: string; mimeType: string }[];
   canRecordResult: boolean;
 };
@@ -72,6 +80,10 @@ export default function StaffInspectionsScreen() {
   const [result, setResult] =
     useState<InspectionResult>("Recommended for Approval");
   const [checklist, setChecklist] = useState<Record<string, boolean>>({});
+  const [proofPhotos, setProofPhotos] = useState<InspectionProofPhoto[]>([]);
+  const [proofPhotoFiles, setProofPhotoFiles] = useState<
+    { uri: string; fileName: string; mimeType: string }[]
+  >([]);
   const [notes, setNotes] = useState("");
   const [holdReason, setHoldReason] = useState("");
   const [loading, setLoading] = useState(true);
@@ -113,6 +125,8 @@ export default function StaffInspectionsScreen() {
         : "Recommended for Approval"
     );
     setChecklist({ ...row.checklist });
+    setProofPhotos(row.inspectionProofPhotos ?? []);
+    setProofPhotoFiles([]);
     setNotes(row.notes ?? "");
     setHoldReason(
       row.notes?.match(/^On hold:\s*(.*)$/m)?.[1]?.trim() ?? ""
@@ -140,6 +154,19 @@ export default function StaffInspectionsScreen() {
     setSaving(true);
     setError(null);
     try {
+      let updatedProofPhotos = proofPhotos;
+      if (result !== "Rejected" && proofPhotoFiles.length > 0) {
+        const urls = await uploadMobileImages(token, proofPhotoFiles);
+        const uploadedPhotos = proofPhotoFiles.map((photo, index) => ({
+          fileName: photo.fileName,
+          mimeType: photo.mimeType,
+          url: urls[index],
+        }));
+        updatedProofPhotos = [...proofPhotos, ...uploadedPhotos];
+        setProofPhotos(updatedProofPhotos);
+        setProofPhotoFiles([]);
+      }
+
       await apiRequest("/api/osa/inspections", {
         method: "POST",
         token,
@@ -149,6 +176,7 @@ export default function StaffInspectionsScreen() {
           checklist,
           notes,
           holdReason,
+          proofPhotos: result === "Rejected" ? [] : updatedProofPhotos,
         },
       });
       setSelected(null);
@@ -296,9 +324,14 @@ export default function StaffInspectionsScreen() {
                   key={item.key}
                   style={[
                     styles.checklistItem,
-                    !selected?.canRecordResult && styles.readOnlyItem,
+                    (!selected?.canRecordResult ||
+                      (selected.isFollowupInspection && checklist[item.key])) &&
+                      styles.readOnlyItem,
                   ]}
-                  disabled={!selected?.canRecordResult}
+                  disabled={
+                    !selected?.canRecordResult ||
+                    (selected.isFollowupInspection && checklist[item.key])
+                  }
                   onPress={() =>
                     setChecklist((current) => ({
                       ...current,
@@ -322,6 +355,65 @@ export default function StaffInspectionsScreen() {
                   </View>
                 </Pressable>
               ))}
+
+              {proofPhotos.length > 0 ||
+              (selected?.canRecordResult &&
+                (result === "Hold" ||
+                  result === "Recommended for Approval")) ? (
+                <View style={styles.followupSection}>
+                  <Text style={styles.fieldLabel}>Inspection proof photos</Text>
+                  <Text style={styles.meta}>
+                    Attach photos documenting the checklist and property condition.
+                  </Text>
+                  {proofPhotos.map((photo) => (
+                    <View key={photo.url} style={styles.followupCard}>
+                      <Text style={styles.checklistLabel}>{photo.fileName}</Text>
+                      <Image
+                        source={{ uri: photo.url }}
+                        style={styles.followupImage}
+                        resizeMode="contain"
+                        accessibilityLabel={photo.fileName}
+                      />
+                    </View>
+                  ))}
+                  {selected?.canRecordResult &&
+                  (result === "Hold" ||
+                    result === "Recommended for Approval") ? (
+                    <>
+                      <Button
+                        label="Attach inspection photos"
+                        variant="outline"
+                        onPress={() => {
+                          void pickImagesFromLibrary(6).then((photos) => {
+                            if (photos.length > 0) {
+                              setProofPhotoFiles((current) => [
+                                ...current,
+                                ...photos,
+                              ]);
+                            }
+                          });
+                        }}
+                      />
+                      {proofPhotoFiles.map((photo, index) => (
+                        <View
+                          key={`${photo.uri}-${index}`}
+                          style={styles.followupCard}
+                        >
+                          <Text style={styles.checklistLabel}>
+                            {photo.fileName}
+                          </Text>
+                          <Image
+                            source={{ uri: photo.uri }}
+                            style={styles.followupImage}
+                            resizeMode="contain"
+                            accessibilityLabel={photo.fileName}
+                          />
+                        </View>
+                      ))}
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
 
               {selected?.canRecordResult ? (
                 <>

@@ -60,6 +60,7 @@ export async function GET() {
       room_no: string;
       rental_type: string;
       beds_reserved: number;
+      partner_gender: string | null;
       lease_start: string;
       lease_end: string;
       status: string;
@@ -91,6 +92,7 @@ export async function GET() {
       `SELECT s.id, p.name AS property_name, r.room_no,
               s.lease_start::text, s.lease_end::text, s.status,
               s.monthly_rent::text, s.rental_type, s.beds_reserved,
+              s.partner_gender,
               r.listing_location, p.address AS property_address, p.city AS property_city,
               u.full_name AS landlord_name,
               u.gcash_account_name, u.gcash_phone, u.gcash_qr_code_url,
@@ -170,6 +172,7 @@ export async function GET() {
         monthlyRent: Number(x.monthly_rent),
         rentalType: x.rental_type,
         bedsReserved: x.beds_reserved,
+        partnerGender: x.partner_gender,
         location,
         landlord: x.landlord_name,
         gcashAccountName: x.gcash_account_name?.trim() || null,
@@ -227,9 +230,12 @@ export async function POST(req: Request) {
       studentIdProofUrl?: string;
       reservationFee?: number;
       rentalType?: "Bedspace" | "Whole room";
+      partnerGender?: string | null;
     };
     const roomId = (body.roomId ?? "").trim();
     const rentalType = body.rentalType ?? "Bedspace";
+    const partnerGender =
+      typeof body.partnerGender === "string" ? body.partnerGender.trim() : "";
     const leaseStart = body.leaseStart;
     const leaseEnd = body.leaseEnd;
     if (
@@ -240,6 +246,21 @@ export async function POST(req: Request) {
     ) {
       return NextResponse.json(
         { error: "A room, lease dates, and a valid rental type are required." },
+        { status: 400 }
+      );
+    }
+    if (
+      (body.partnerGender != null &&
+        typeof body.partnerGender !== "string") ||
+      (rentalType === "Whole room" &&
+        !["Male", "Female", "Other"].includes(partnerGender)) ||
+      (partnerGender && !["Male", "Female", "Other"].includes(partnerGender))
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Select your partner's gender when reserving a whole room.",
+        },
         { status: 400 }
       );
     }
@@ -385,9 +406,9 @@ export async function POST(req: Request) {
           (student_user_id, room_id, guest_name, lease_start, lease_end, monthly_rent,
            status, notes, balance_remaining, contact_phone, emergency_contact_name,
            emergency_contact_phone, course, student_id_proof_url, reservation_fee,
-           rental_type, beds_reserved)
+           rental_type, beds_reserved, partner_gender)
          VALUES ($1::uuid, $2::uuid, $3, $4::date, $5::date, $6, 'Pending', $7, $8,
-           $9, $10, $11, $12, $13, $14, $15, $16)
+           $9, $10, $11, $12, $13, $14, $15, $16, $17)
          RETURNING id`,
         [
           studentId,
@@ -406,6 +427,7 @@ export async function POST(req: Request) {
           reservationFee,
           rentalType,
           bedsReserved,
+          rentalType === "Whole room" ? partnerGender : null,
         ]
       );
       reservationId = rows[0]?.id;

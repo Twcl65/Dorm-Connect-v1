@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
 import { requireOwner } from "@/lib/require-owner";
 import { insertNotification } from "@/lib/notify-user";
+import { filterAllowedStoredFileUrls } from "@/lib/upload-url";
 
 export const dynamic = "force-dynamic";
 
@@ -20,17 +21,28 @@ export async function PATCH(
   }
 
   try {
-    const body = (await req.json()) as { status?: string; reply?: string };
+    const body = (await req.json()) as {
+      status?: string;
+      reply?: string;
+      imageUrls?: unknown;
+    };
     const status =
       body.status === "Open" ||
       body.status === "Acknowledged" ||
       body.status === "Resolved"
         ? body.status
         : null;
-    const reply =
-      typeof body.reply === "string" ? body.reply.trim() : null;
+    const reply = typeof body.reply === "string" ? body.reply.trim() : "";
+    const imageUrls = filterAllowedStoredFileUrls(body.imageUrls);
+    const hasReply = !!reply || imageUrls.length > 0;
 
-    if (!status && !reply) {
+    if (status && hasReply) {
+      return NextResponse.json(
+        { error: "Update the status or send a reply separately." },
+        { status: 400 }
+      );
+    }
+    if (!status && !hasReply) {
       return NextResponse.json(
         { error: "Provide status and/or reply." },
         { status: 400 }
@@ -39,55 +51,88 @@ export async function PATCH(
 
     const pool = await getPool();
 
-    if (reply !== null) {
-      if (!reply) {
-        return NextResponse.json(
-          { error: "Reply cannot be empty." },
-          { status: 400 }
-        );
-      }
-      const { rows } = await pool.query<{
-        id: string;
+    if (hasReply) {
+      const client = await pool.connect();
+      let report: {
         reporter_user_id: string;
         title: string;
-      }>(
-        `UPDATE public.dorm_incident_reports
-         SET landlord_reply = $1,
-             landlord_replied_at = now(),
-             status = CASE WHEN status = 'Open' THEN 'Acknowledged' ELSE status END,
-             updated_at = now()
-         WHERE id = $2::uuid
-           AND owner_user_id = $3::uuid
-           AND landlord_reply IS NULL
-         RETURNING id, reporter_user_id, title`,
-        [reply, id, ownerId]
-      );
-      if (!rows[0]) {
-        const { rows: existing } = await pool.query<{ landlord_reply: string | null }>(
-          `SELECT landlord_reply FROM public.dorm_incident_reports
-           WHERE id = $1::uuid AND owner_user_id = $2::uuid`,
+      };
+      let savedMessage: { id: string; created_at: Date };
+
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query<{
+          reporter_user_id: string;
+          title: string;
+          status: string;
+        }>(
+          `SELECT reporter_user_id, title, status
+           FROM public.dorm_incident_reports
+           WHERE id = $1::uuid AND owner_user_id = $2::uuid
+           FOR UPDATE`,
           [id, ownerId]
         );
-        if (!existing[0]) {
+        if (!rows[0]) {
+          await client.query("ROLLBACK");
           return NextResponse.json({ error: "Report not found." }, { status: 404 });
         }
-        return NextResponse.json(
-          { error: "A reply has already been sent for this incident." },
-          { status: 409 }
+        if (rows[0].status === "Resolved") {
+          await client.query("ROLLBACK");
+          return NextResponse.json(
+            { error: "This incident is resolved and can no longer receive replies." },
+            { status: 409 }
+          );
+        }
+        report = rows[0];
+
+        const { rows: inserted } = await client.query<{
+          id: string;
+          created_at: Date;
+        }>(
+          `INSERT INTO public.dorm_incident_report_messages
+             (incident_report_id, sender_user_id, sender_role, message, image_urls)
+           VALUES ($1::uuid, $2::uuid, 'Landlord', $3, $4::jsonb)
+           RETURNING id, created_at`,
+          [id, ownerId, reply, JSON.stringify(imageUrls)]
         );
+        savedMessage = inserted[0];
+        await client.query(
+          `UPDATE public.dorm_incident_reports
+           SET status = CASE WHEN status = 'Open' THEN 'Acknowledged' ELSE status END,
+               updated_at = now()
+           WHERE id = $1::uuid`,
+          [id]
+        );
+        await client.query("COMMIT");
+      } catch (e) {
+        await client.query("ROLLBACK");
+        throw e;
+      } finally {
+        client.release();
       }
+
       try {
         await insertNotification(
           pool,
-          rows[0].reporter_user_id,
+          report.reporter_user_id,
           "Landlord replied to your incident",
-          `Your report “${rows[0].title}” has a new reply from the landlord.`,
+          `Your report “${report.title}” has a new reply from the landlord.`,
           "incident"
         );
-      } catch {
-        /* non-fatal */
+      } catch (e) {
+        console.error("[landlord-incident] Failed to notify tenant:", e);
       }
-      return NextResponse.json({ ok: true });
+
+      return NextResponse.json({
+        ok: true,
+        message: {
+          id: savedMessage.id,
+          senderRole: "Landlord",
+          message: reply,
+          imageUrls,
+          createdAt: new Date(savedMessage.created_at).toISOString(),
+        },
+      });
     }
 
     if (!status) {
@@ -98,11 +143,23 @@ export async function PATCH(
       `UPDATE public.dorm_incident_reports
        SET status = $1, updated_at = now()
        WHERE id = $2::uuid AND owner_user_id = $3::uuid
+         AND (status <> 'Resolved' OR $1 = 'Resolved')
        RETURNING id`,
       [status, id, ownerId]
     );
     if (!rows[0]) {
-      return NextResponse.json({ error: "Report not found." }, { status: 404 });
+      const { rows: existing } = await pool.query<{ status: string }>(
+        `SELECT status FROM public.dorm_incident_reports
+         WHERE id = $1::uuid AND owner_user_id = $2::uuid`,
+        [id, ownerId]
+      );
+      if (!existing[0]) {
+        return NextResponse.json({ error: "Report not found." }, { status: 404 });
+      }
+      return NextResponse.json(
+        { error: "A resolved incident cannot be reopened." },
+        { status: 409 }
+      );
     }
     return NextResponse.json({ ok: true });
   } catch (e) {

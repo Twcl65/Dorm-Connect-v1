@@ -12,6 +12,7 @@ export async function POST(req: Request) {
     session &&
     (session.role === "Landlord" ||
       session.role === "Student" ||
+      session.role === "Staff" ||
       session.role === "ICT Admin" ||
       session.role === "OSA/SAS Admin");
   if (!allowed) {

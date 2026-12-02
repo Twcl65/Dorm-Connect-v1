@@ -59,6 +59,7 @@ type Reservation = {
   studentLocation?: string;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
+  partnerGender?: "Male" | "Female" | "Other";
   monthlyRent?: number;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
@@ -1221,6 +1222,14 @@ export function LandlordReservationsPanel({
                     </span>
                   </p>
                 )}
+                {selectedReservation.rentalType === "Whole room" && (
+                  <p className="text-[0.7rem] text-muted-foreground">
+                    Partner&apos;s gender:{" "}
+                    <span className="font-medium text-slate-900">
+                      {selectedReservation.partnerGender ?? "Not provided"}
+                    </span>
+                  </p>
+                )}
                 {selectedReservation.monthlyRent != null && (
                   <p className="text-[0.7rem] text-muted-foreground">
                     Monthly rent:{" "}
@@ -1425,6 +1434,12 @@ export function LandlordReservationsPanel({
                       {selectedReservation.rentalType === "Bedspace"
                         ? `Bedspace (${selectedReservation.bedsReserved ?? 1} bed)`
                         : `Whole room (${selectedReservation.bedsReserved ?? 1} beds)`}
+                    </p>
+                  )}
+                  {selectedReservation.rentalType === "Whole room" && (
+                    <p>
+                      <span className="font-semibold">Partner&apos;s gender:</span>{" "}
+                      {selectedReservation.partnerGender ?? "Not provided"}
                     </p>
                   )}
                   {selectedReservation.monthlyRent != null && (

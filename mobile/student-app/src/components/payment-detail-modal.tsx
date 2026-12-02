@@ -111,13 +111,25 @@ export function PaymentDetailModal({ visible, payment, onClose }: Props) {
                   ],
                   [
                     { label: "Recorded on", value: payment.date || "—" },
-                    { label: "Paid on", value: payment.paidAt || "—" },
+                    {
+                      label: "Paid on",
+                      value: payment.paidAt || "Not recorded",
+                    },
                   ],
                   [
+                    {
+                      label: "Confirmed on",
+                      value:
+                        payment.status === "Paid"
+                          ? payment.confirmedAt || "Not recorded"
+                          : "Not confirmed",
+                    },
                     {
                       label: "Paid for",
                       value: payment.leasePeriod || "—",
                     },
+                  ],
+                  [
                     {
                       label: "Reference no.",
                       value: payment.referenceNo || "—",

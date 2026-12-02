@@ -250,6 +250,7 @@ export type StudentReservation = {
   monthlyRent: number;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
+  partnerGender?: "Male" | "Female" | "Other" | null;
   location: string;
   landlord: string;
   distance?: string;
@@ -284,6 +285,7 @@ export type PaymentRow = {
   date: string;
   leasePeriod?: string;
   paidAt?: string;
+  confirmedAt?: string;
   source?: "student_app" | "landlord_entry";
   entrySource?: "manual" | "advance" | "deposit";
   channelLabel?: string;
@@ -356,6 +358,14 @@ export type AnnouncementRow = {
   propertyName?: string;
 };
 
+export type IncidentMessage = {
+  id: string;
+  senderRole: "Student" | "Landlord";
+  message: string;
+  imageUrls: string[];
+  createdAt: string;
+};
+
 export type IncidentReport = {
   id: string;
   title: string;
@@ -370,6 +380,7 @@ export type IncidentReport = {
   landlordRepliedAt: string | null;
   tenantReply: string | null;
   tenantRepliedAt: string | null;
+  messages: IncidentMessage[];
 };
 
 export type IncidentRoom = {
@@ -507,6 +518,9 @@ export type LandlordReservation = {
   leasePeriod: string;
   reservationStatus: "Confirmed" | "Pending" | "Cancelled";
   dormName: string;
+  rentalType?: "Bedspace" | "Whole room";
+  bedsReserved?: number;
+  partnerGender?: "Male" | "Female" | "Other";
   rentPaymentStatus?: string;
   advanceAmount?: number;
   depositAmount?: number;
@@ -539,6 +553,8 @@ export type LandlordPayment = {
   status: "Paid" | "Pending" | "Overdue";
   proofOfPaymentUrl?: string;
   date?: string;
+  paidAt?: string;
+  confirmedAt?: string;
   periodLabel?: string;
   createdAt: string;
   tenantLeaseId?: string;
@@ -589,6 +605,7 @@ export type LandlordIncident = {
   landlordRepliedAt: string | null;
   tenantReply: string | null;
   tenantRepliedAt: string | null;
+  messages: IncidentMessage[];
 };
 
 export type OsaAnnouncement = {

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ClipboardCheck, Loader2 } from "lucide-react";
 import { ProofMedia } from "@/components/proof-media";
+import { uploadDormConnectFiles } from "@/lib/upload-file-client";
 import {
   OSA_INSPECTION_CHECKLIST,
   type OsaChecklistKey,
@@ -37,9 +38,17 @@ type ScheduleRow = {
   notes: string;
   completedAt: string | null;
   checklist: Record<OsaChecklistKey, boolean>;
+  isFollowupInspection: boolean;
+  inspectionProofPhotos: InspectionProofPhoto[];
   landlordDeclaration: Record<string, boolean>;
   followupDocuments: { fileName: string; url: string; mimeType: string }[];
   canRecordResult: boolean;
+};
+
+type InspectionProofPhoto = {
+  fileName: string;
+  url: string;
+  mimeType: string;
 };
 
 type Summary = {
@@ -132,6 +141,8 @@ export default function OsaInspectionsPage() {
   const [holdReason, setHoldReason] = useState("");
   const [inspectionNotes, setInspectionNotes] = useState("");
   const [checklist, setChecklist] = useState(mergeChecklist(null));
+  const [proofPhotos, setProofPhotos] = useState<InspectionProofPhoto[]>([]);
+  const [proofPhotoFiles, setProofPhotoFiles] = useState<File[]>([]);
   const [scheduleDate, setScheduleDate] = useState("");
 
   const load = useCallback(async () => {
@@ -197,10 +208,18 @@ export default function OsaInspectionsPage() {
 
   const openConduct = (row: ScheduleRow) => {
     setSelected(row);
-    setInspectionResult("Recommended for Approval");
-    setHoldReason("");
+    setInspectionResult(
+      row.result === "Hold" || row.result === "Rejected"
+        ? row.result
+        : "Recommended for Approval"
+    );
+    setHoldReason(
+      row.notes?.match(/^On hold:\s*(.*)$/m)?.[1]?.trim() ?? ""
+    );
     setInspectionNotes(row.notes ?? "");
     setChecklist(mergeChecklist(row.checklist));
+    setProofPhotos(row.inspectionProofPhotos ?? []);
+    setProofPhotoFiles([]);
     setShowConductDialog(true);
   };
 
@@ -242,6 +261,19 @@ export default function OsaInspectionsPage() {
     setSaving(true);
     setError(null);
     try {
+      let updatedProofPhotos = proofPhotos;
+      if (inspectionResult !== "Rejected" && proofPhotoFiles.length > 0) {
+        const urls = await uploadDormConnectFiles(proofPhotoFiles);
+        const uploadedPhotos = proofPhotoFiles.map((file, index) => ({
+          fileName: file.name,
+          mimeType: file.type || "image/jpeg",
+          url: urls[index],
+        }));
+        updatedProofPhotos = [...proofPhotos, ...uploadedPhotos];
+        setProofPhotos(updatedProofPhotos);
+        setProofPhotoFiles([]);
+      }
+
       const res = await fetch("/api/osa/inspections", {
         method: "POST",
         credentials: "include",
@@ -252,6 +284,8 @@ export default function OsaInspectionsPage() {
           checklist,
           notes: inspectionNotes.trim(),
           holdReason: inspectionResult === "Hold" ? holdReason.trim() : undefined,
+          proofPhotos:
+            inspectionResult === "Rejected" ? [] : updatedProofPhotos,
         }),
       });
       const j = (await res.json()) as { error?: string };
@@ -614,7 +648,11 @@ export default function OsaInspectionsPage() {
                             type="checkbox"
                             className="mt-0.5"
                             checked={checklist[item.key]}
-                            disabled={!selected.canRecordResult}
+                            disabled={
+                              !selected.canRecordResult ||
+                              (selected.isFollowupInspection &&
+                                checklist[item.key])
+                            }
                             onChange={(e) =>
                               setChecklist((prev) => ({
                                 ...prev,
@@ -629,6 +667,64 @@ export default function OsaInspectionsPage() {
                   </div>
                 ))}
               </section>
+
+              {(proofPhotos.length > 0 ||
+                (selected.canRecordResult &&
+                  (inspectionResult === "Hold" ||
+                    inspectionResult === "Recommended for Approval"))) && (
+                <section className="space-y-2">
+                  <p className="text-[0.75rem] font-semibold text-slate-900">
+                    Inspection proof photos
+                  </p>
+                  <p className="text-[0.65rem] text-muted-foreground">
+                    Attach photos documenting the checklist and property condition.
+                  </p>
+                  {proofPhotos.length > 0 && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {proofPhotos.map((photo) => (
+                        <div
+                          key={photo.url}
+                          className="space-y-1 rounded-md border border-slate-200 bg-slate-50 p-2"
+                        >
+                          <p className="truncate text-[0.7rem] font-medium text-slate-800">
+                            {photo.fileName}
+                          </p>
+                          <ProofMedia
+                            url={photo.url}
+                            className="max-h-40 w-full rounded object-contain"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {selected.canRecordResult &&
+                    (inspectionResult === "Hold" ||
+                      inspectionResult === "Recommended for Approval") && (
+                      <div className="space-y-1">
+                        <label className="text-[0.7rem] font-medium text-slate-700">
+                          Attach photos (optional)
+                        </label>
+                        <Input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
+                          multiple
+                          className="h-8 cursor-pointer text-xs"
+                          onChange={(event) =>
+                            setProofPhotoFiles(
+                              Array.from(event.target.files ?? [])
+                            )
+                          }
+                        />
+                        {proofPhotoFiles.length > 0 && (
+                          <p className="text-[0.65rem] text-muted-foreground">
+                            Selected:{" "}
+                            {proofPhotoFiles.map((file) => file.name).join(", ")}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                </section>
+              )}
 
               <section className="space-y-2 border-t pt-3">
                 <p className="text-[0.75rem] font-semibold text-slate-900">
