@@ -1,16 +1,10 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { PaymentReceiptData } from "@/lib/api";
 import { colors } from "@/components/ui";
+import { formatPaymentDate } from "@/lib/payment-date";
 
 function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatPaymentDate(iso);
 }
 
 function ReceiptRow({

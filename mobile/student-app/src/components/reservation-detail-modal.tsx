@@ -504,6 +504,21 @@ export function ReservationDetailModal({
             Choose the date you will move out. This ends the lease before the
             original last day of stay.
           </Text>
+          <View style={styles.balanceSummary}>
+            <Text style={styles.balanceTitle}>Available balances</Text>
+            <View style={styles.balanceRow}>
+              <Text style={styles.balanceLabel}>Security deposit</Text>
+              <Text style={styles.balanceValue}>
+                ₱{(reservation.depositAmount ?? 0).toLocaleString()}
+              </Text>
+            </View>
+            <View style={styles.balanceRow}>
+              <Text style={styles.balanceLabel}>Advance payment</Text>
+              <Text style={styles.balanceValue}>
+                ₱{(reservation.advanceAmount ?? 0).toLocaleString()}
+              </Text>
+            </View>
+          </View>
           <DateField
             label="Move-out date"
             value={moveOutDate}
@@ -603,4 +618,21 @@ const styles = StyleSheet.create({
   },
   terminateBody: { flexGrow: 1, minHeight: 280 },
   terminateSpacer: { flexGrow: 1, minHeight: 24 },
+  balanceSummary: {
+    marginTop: 16,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  balanceTitle: { fontSize: 13, fontWeight: "700", color: colors.navy },
+  balanceRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 8,
+  },
+  balanceLabel: { fontSize: 13, color: colors.muted },
+  balanceValue: { fontSize: 13, fontWeight: "600", color: colors.navy },
 });

@@ -16,6 +16,7 @@ import { Eye, Loader2, X } from "lucide-react";
 import { ProofMedia } from "@/components/proof-media";
 import { Input } from "@/components/ui/input";
 import { uploadDormConnectFile } from "@/lib/upload-file-client";
+import { formatPaymentDate } from "@/lib/payment-date";
 
 type PaymentStatus = "Paid" | "Pending" | "Failed" | "Overdue";
 
@@ -405,7 +406,7 @@ export default function StudentPaymentsPage() {
                         </p>
                         {payment.paidAt ? (
                           <p className="mt-1 text-[0.65rem] text-muted-foreground">
-                            Paid on: {payment.paidAt}
+                            Paid on: {formatPaymentDate(payment.paidAt)}
                           </p>
                         ) : null}
                         {payment.status === "Paid" ? (
@@ -578,7 +579,7 @@ export default function StudentPaymentsPage() {
                           ₱{selectedPayment.amount.toLocaleString()}
                         </span>
                       </p>
-                      <p>Paid on: {selectedPayment.paidAt ?? "Not recorded"}</p>
+                      <p>Paid on: {formatPaymentDate(selectedPayment.paidAt)}</p>
                       {selectedPayment.status === "Paid" ? (
                         <p>
                           Confirmed on:{" "}

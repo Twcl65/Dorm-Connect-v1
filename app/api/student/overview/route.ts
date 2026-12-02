@@ -172,7 +172,7 @@ export async function GET() {
           amount: Number(app.amount),
           status: app.status,
           paidAtLabel: app.paid_at
-            ? new Date(app.paid_at).toLocaleString()
+            ? new Date(app.paid_at).toISOString().slice(0, 10)
             : null,
           source: "student_app",
         };
@@ -181,13 +181,7 @@ export async function GET() {
         latestPayment = {
           amount: Number(lp.amount),
           status: lp.status,
-          paidAtLabel: paidOn
-            ? new Date(`${paidOn}T12:00:00`).toLocaleDateString(undefined, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })
-            : `Recorded ${new Date(lp.created_at).toLocaleString()}`,
+          paidAtLabel: paidOn ?? `Recorded ${new Date(lp.created_at).toLocaleString()}`,
           source: "landlord_entry",
         };
       }
@@ -196,7 +190,7 @@ export async function GET() {
         amount: Number(app.amount),
         status: app.status,
         paidAtLabel: app.paid_at
-          ? new Date(app.paid_at).toLocaleString()
+          ? new Date(app.paid_at).toISOString().slice(0, 10)
           : null,
         source: "student_app",
       };
@@ -205,13 +199,7 @@ export async function GET() {
       latestPayment = {
         amount: Number(lp.amount),
         status: lp.status,
-        paidAtLabel: paidOn
-          ? new Date(`${paidOn}T12:00:00`).toLocaleDateString(undefined, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            })
-          : `Recorded ${new Date(lp.created_at).toLocaleString()}`,
+        paidAtLabel: paidOn ?? `Recorded ${new Date(lp.created_at).toLocaleString()}`,
         source: "landlord_entry",
       };
     }

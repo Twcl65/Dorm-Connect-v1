@@ -291,7 +291,7 @@ export async function GET() {
         landlordProofUrl: undefined as string | undefined,
         referenceNo: undefined as string | undefined,
         paidAt: x.paid_at
-          ? new Date(x.paid_at).toLocaleString()
+          ? new Date(x.paid_at).toISOString().slice(0, 10)
           : undefined,
         confirmedAt: x.confirmed_at?.toLocaleString(),
         leasePeriod: isFirstMonthAllocation
@@ -355,9 +355,6 @@ export async function GET() {
         x.room_image_urls
       );
       const paidOn = x.paid_on?.slice(0, 10);
-      const paidAtTs = paidOn
-        ? new Date(`${paidOn}T12:00:00`).toLocaleString()
-        : undefined;
       const st = x.status as string;
       const statusOut =
         st === "Overdue"
@@ -397,7 +394,7 @@ export async function GET() {
         proofImageUrl: undefined as string | undefined,
         landlordProofUrl: x.proof_url ?? undefined,
         referenceNo: x.reference_no ?? undefined,
-        paidAt: paidAtTs,
+        paidAt: paidOn,
         confirmedAt: x.confirmed_at?.toLocaleString(),
         leasePeriod,
       };

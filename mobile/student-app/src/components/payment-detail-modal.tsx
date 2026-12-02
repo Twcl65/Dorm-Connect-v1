@@ -7,6 +7,7 @@ import { resolveMediaUrl } from "@/lib/config";
 import { Badge, Button, Card, colors } from "@/components/ui";
 import { InfoGrid } from "@/components/info-grid";
 import { bottomNavPad } from "@/lib/nav-inset";
+import { formatPaymentDate } from "@/lib/payment-date";
 
 type Props = {
   visible: boolean;
@@ -59,7 +60,9 @@ export function PaymentDetailModal({ visible, payment, onClose }: Props) {
           `${payment.dormName} · Room ${payment.roomNo}`,
           `Amount: ₱${payment.amount.toLocaleString()}`,
           `Status: ${payment.status}`,
-          payment.paidAt ? `Paid: ${payment.paidAt}` : `Recorded: ${payment.date}`,
+          payment.paidAt
+            ? `Paid: ${formatPaymentDate(payment.paidAt)}`
+            : `Recorded: ${payment.date}`,
           payment.referenceNo ? `Ref: ${payment.referenceNo}` : null,
         ]
           .filter(Boolean)
@@ -113,7 +116,7 @@ export function PaymentDetailModal({ visible, payment, onClose }: Props) {
                     { label: "Recorded on", value: payment.date || "—" },
                     {
                       label: "Paid on",
-                      value: payment.paidAt || "Not recorded",
+                      value: formatPaymentDate(payment.paidAt),
                     },
                   ],
                   [

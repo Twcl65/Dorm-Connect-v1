@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, ChevronDown, ChevronUp, Loader2, X } from "lucide-react";
 import { formatLongDate } from "@/lib/student-db";
+import { formatPaymentDate } from "@/lib/payment-date";
 
 type ReservationStatus =
   | "Active"
@@ -301,7 +302,7 @@ export default function StudentDashboardPage() {
                     <p className="text-xs text-muted-foreground">
                       {latestPayment.paidAtLabel.startsWith("Recorded ")
                         ? latestPayment.paidAtLabel
-                        : `Paid: ${latestPayment.paidAtLabel}`}
+                        : `Paid: ${formatPaymentDate(latestPayment.paidAtLabel)}`}
                     </p>
                   )}
                   <p className="text-xs text-muted-foreground flex items-center gap-2">

@@ -28,6 +28,7 @@ import { useAuth } from "@/context/AuthContext";
 import { InfoGrid } from "@/components/info-grid";
 import { formatLeaseEndLabel } from "@/lib/listing-utils";
 import { useAndroidHomeBack } from "@/hooks/use-android-home-back";
+import { formatPaymentDate } from "@/lib/payment-date";
 
 export default function HomeScreen() {
   useAndroidHomeBack();
@@ -179,7 +180,9 @@ export default function HomeScreen() {
               {data.latestPayment.status}
             </Text>
             {data.latestPayment.paidAtLabel && (
-              <Text style={styles.meta}>{data.latestPayment.paidAtLabel}</Text>
+              <Text style={styles.meta}>
+                {formatPaymentDate(data.latestPayment.paidAtLabel)}
+              </Text>
             )}
           </Card>
         )}

@@ -30,6 +30,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
 import { resolveMediaUrl } from "@/lib/config";
+import { formatPaymentDate } from "@/lib/payment-date";
 
 type PaymentFilter = "all" | "paid" | "not_yet_paid";
 
@@ -273,7 +274,9 @@ export default function PaymentsScreen() {
                 <Text style={styles.meta}>{item.leasePeriod}</Text>
               ) : null}
               {item.paidAt ? (
-                <Text style={styles.meta}>Paid on: {item.paidAt}</Text>
+                <Text style={styles.meta}>
+                  Paid on: {formatPaymentDate(item.paidAt)}
+                </Text>
               ) : null}
               {item.status === "Paid" ? (
                 <Text style={styles.meta}>

@@ -248,6 +248,8 @@ export type StudentReservation = {
   leaseEndDate?: string;
   leaseMonths: number;
   monthlyRent: number;
+  advanceAmount?: number;
+  depositAmount?: number;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
   partnerGender?: "Male" | "Female" | "Other" | null;

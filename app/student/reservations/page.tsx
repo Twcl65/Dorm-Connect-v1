@@ -40,6 +40,8 @@ type Reservation = {
   leaseEndDate?: string;
   leaseMonths: number;
   monthlyRent: number;
+  advanceAmount: number;
+  depositAmount: number;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
   partnerGender?: "Male" | "Female" | "Other" | null;
@@ -1321,6 +1323,23 @@ export default function StudentReservationsPage() {
               </p>
             </CardHeader>
             <CardContent className="space-y-3 pt-3 text-xs">
+              <div className="rounded-md border bg-slate-50 p-3">
+                <p className="mb-2 font-semibold text-slate-900">
+                  Available balances
+                </p>
+                <div className="flex justify-between gap-3">
+                  <span>Security deposit</span>
+                  <span className="font-semibold">
+                    ₱{selectedReservation.depositAmount.toLocaleString()}
+                  </span>
+                </div>
+                <div className="mt-1 flex justify-between gap-3">
+                  <span>Advance payment</span>
+                  <span className="font-semibold">
+                    ₱{selectedReservation.advanceAmount.toLocaleString()}
+                  </span>
+                </div>
+              </div>
               <label className="block space-y-1">
                 <span>New lease end date</span>
                 <Input

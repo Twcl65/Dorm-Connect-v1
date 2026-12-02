@@ -65,6 +65,8 @@ export async function GET() {
       lease_end: string;
       status: string;
       monthly_rent: string;
+      advance_amount: string;
+      deposit_amount: string;
       listing_location: string | null;
       property_address: string | null;
       property_city: string | null;
@@ -91,7 +93,8 @@ export async function GET() {
     }>(
       `SELECT s.id, p.name AS property_name, r.room_no,
               s.lease_start::text, s.lease_end::text, s.status,
-              s.monthly_rent::text, s.rental_type, s.beds_reserved,
+              s.monthly_rent::text, s.advance_amount::text,
+              s.deposit_amount::text, s.rental_type, s.beds_reserved,
               s.partner_gender,
               r.listing_location, p.address AS property_address, p.city AS property_city,
               u.full_name AS landlord_name,
@@ -170,6 +173,8 @@ export async function GET() {
         leaseEndDate: x.lease_end.slice(0, 10),
         leaseMonths: months,
         monthlyRent: Number(x.monthly_rent),
+        advanceAmount: Number(x.advance_amount) || 0,
+        depositAmount: Number(x.deposit_amount) || 0,
         rentalType: x.rental_type,
         bedsReserved: x.beds_reserved,
         partnerGender: x.partner_gender,
