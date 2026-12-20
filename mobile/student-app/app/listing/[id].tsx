@@ -24,6 +24,7 @@ import {
   Button,
   Card,
   CenteredLoader,
+  Input,
   Screen,
   Subtitle,
   Title,
@@ -89,6 +90,7 @@ export default function ListingDetailScreen() {
   const [termsError, setTermsError] = useState<string | null>(null);
   const [bookingStep, setBookingStep] = useState<0 | 2 | 3>(0);
   const [rentalType, setRentalType] = useState<RentalType>("Bedspace");
+  const [partnerName, setPartnerName] = useState("");
   const [partnerGender, setPartnerGender] = useState("");
   const [moveInDate, setMoveInDate] = useState("");
   const [leaseEndDate, setLeaseEndDate] = useState("");
@@ -159,6 +161,7 @@ export default function ListingDetailScreen() {
     if (hasReservation) return;
     setSubmitError(null);
     setRentalType("Bedspace");
+    setPartnerName("");
     setPartnerGender("");
     const today = new Date().toISOString().slice(0, 10);
     setMoveInDate(today);
@@ -217,6 +220,8 @@ export default function ListingDetailScreen() {
           leaseEnd: leaseEndDate.trim(),
           guestName: user?.name,
           rentalType,
+          partnerName:
+            rentalType === "Whole room" ? partnerName.trim() : null,
           partnerGender:
             rentalType === "Whole room" ? partnerGender : null,
         },
@@ -524,6 +529,7 @@ export default function ListingDetailScreen() {
               disabled={(listing.availableSlots ?? 0) < 1}
               onPress={() => {
                 setRentalType("Bedspace");
+                setPartnerName("");
                 setPartnerGender("");
               }}
             >
@@ -552,17 +558,26 @@ export default function ListingDetailScreen() {
               </Text>
             </Pressable>
             {rentalType === "Whole room" ? (
-              <SelectField
-                label="Partner's gender"
-                placeholder="Select partner's gender"
-                value={partnerGender}
-                options={[
-                  { value: "Male", label: "Male" },
-                  { value: "Female", label: "Female" },
-                  { value: "Other", label: "Other" },
-                ]}
-                onChange={setPartnerGender}
-              />
+              <>
+                <Text style={styles.bodyStrong}>Partner&apos;s name</Text>
+                <Input
+                  value={partnerName}
+                  onChangeText={setPartnerName}
+                  placeholder="Enter partner's name"
+                  autoCapitalize="words"
+                />
+                <SelectField
+                  label="Partner's gender"
+                  placeholder="Select partner's gender"
+                  value={partnerGender}
+                  options={[
+                    { value: "Male", label: "Male" },
+                    { value: "Female", label: "Female" },
+                    { value: "Other", label: "Other" },
+                  ]}
+                  onChange={setPartnerGender}
+                />
+              </>
             ) : null}
             <Text style={styles.body}>
               <Text style={styles.bodyStrong}>
@@ -604,7 +619,8 @@ export default function ListingDetailScreen() {
                   onPress={() => setBookingStep(3)}
                   disabled={
                     !selectedRentalTypeAvailable ||
-                    (rentalType === "Whole room" && !partnerGender)
+                    (rentalType === "Whole room" &&
+                      (!partnerName.trim() || !partnerGender))
                   }
                 />
               </View>
@@ -676,7 +692,8 @@ export default function ListingDetailScreen() {
                   !leaseEndDate.trim() ||
                   submitting ||
                   !selectedRentalTypeAvailable ||
-                  (rentalType === "Whole room" && !partnerGender)
+                  (rentalType === "Whole room" &&
+                    (!partnerName.trim() || !partnerGender))
                 }
               />
             </View>

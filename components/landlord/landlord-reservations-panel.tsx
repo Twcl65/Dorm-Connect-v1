@@ -59,6 +59,7 @@ type Reservation = {
   studentLocation?: string;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
+  partnerName?: string;
   partnerGender?: "Male" | "Female" | "Other";
   monthlyRent?: number;
   emergencyContactName?: string;
@@ -1231,12 +1232,20 @@ export function LandlordReservationsPanel({
                   </p>
                 )}
                 {selectedReservation.rentalType === "Whole room" && (
-                  <p className="text-[0.7rem] text-muted-foreground">
-                    Partner&apos;s gender:{" "}
-                    <span className="font-medium text-slate-900">
-                      {selectedReservation.partnerGender ?? "Not provided"}
-                    </span>
-                  </p>
+                  <>
+                    <p className="text-[0.7rem] text-muted-foreground">
+                      Partner&apos;s name:{" "}
+                      <span className="font-medium text-slate-900">
+                        {selectedReservation.partnerName || "Not provided"}
+                      </span>
+                    </p>
+                    <p className="text-[0.7rem] text-muted-foreground">
+                      Partner&apos;s gender:{" "}
+                      <span className="font-medium text-slate-900">
+                        {selectedReservation.partnerGender ?? "Not provided"}
+                      </span>
+                    </p>
+                  </>
                 )}
                 {selectedReservation.monthlyRent != null && (
                   <p className="text-[0.7rem] text-muted-foreground">
@@ -1445,10 +1454,16 @@ export function LandlordReservationsPanel({
                     </p>
                   )}
                   {selectedReservation.rentalType === "Whole room" && (
-                    <p>
-                      <span className="font-semibold">Partner&apos;s gender:</span>{" "}
-                      {selectedReservation.partnerGender ?? "Not provided"}
-                    </p>
+                    <>
+                      <p>
+                        <span className="font-semibold">Partner&apos;s name:</span>{" "}
+                        {selectedReservation.partnerName || "Not provided"}
+                      </p>
+                      <p>
+                        <span className="font-semibold">Partner&apos;s gender:</span>{" "}
+                        {selectedReservation.partnerGender ?? "Not provided"}
+                      </p>
+                    </>
                   )}
                   {selectedReservation.monthlyRent != null && (
                     <p>

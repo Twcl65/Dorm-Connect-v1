@@ -557,8 +557,13 @@ export async function POST(req: Request) {
 
     const pool = await getPool();
     if (reservationId) {
-      const { rows } = await pool.query<{ id: string; status: string }>(
-        `SELECT id, status FROM public.student_dorm_reservations
+      const { rows } = await pool.query<{
+        id: string;
+        status: string;
+        monthly_rent: string;
+      }>(
+        `SELECT id, status, monthly_rent::text
+         FROM public.student_dorm_reservations
          WHERE id = $1::uuid AND student_user_id = $2::uuid`,
         [reservationId, studentId]
       );
@@ -569,6 +574,18 @@ export async function POST(req: Request) {
         return NextResponse.json(
           { error: "Wait for landlord confirmation before submitting payment." },
           { status: 409 }
+        );
+      }
+      if (
+        body.scheduleMonthNumber == null &&
+        Math.abs(amount - Number(rows[0].monthly_rent) * 3) > 0.01
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "The initial payment must cover the first month, advance, and security deposit.",
+          },
+          { status: 400 }
         );
       }
     }

@@ -56,6 +56,7 @@ export async function PATCH(req: Request, context: Ctx) {
       status: string;
       rent_payment_status: string;
       guest_name: string;
+      student_full_name: string;
       property_name: string;
       property_id: string;
       room_no: string;
@@ -69,11 +70,13 @@ export async function PATCH(req: Request, context: Ctx) {
       balance_remaining: string;
     }>(
       `SELECT s.room_id, s.student_user_id, s.status, s.rent_payment_status, s.guest_name,
+              stu.full_name AS student_full_name,
               p.name AS property_name, p.id AS property_id, r.room_no,
               s.lease_extension_status, s.lease_extension_requested_end::text,
               s.lease_start::text, s.lease_end::text, s.monthly_rent::text,
               s.advance_amount::text, s.deposit_amount::text, s.balance_remaining::text
        FROM public.student_dorm_reservations s
+       JOIN public.boarding_house_app_users stu ON stu.id = s.student_user_id
        JOIN public.landlord_rooms r ON r.id = s.room_id
        JOIN public.landlord_properties p ON p.id = r.property_id
        WHERE s.id = $1::uuid AND r.owner_user_id = $2::uuid`,
@@ -94,11 +97,13 @@ export async function PATCH(req: Request, context: Ctx) {
         transactionStarted = true;
         const { rows: lockedRows } = await client.query<typeof row>(
           `SELECT s.room_id, s.student_user_id, s.status, s.rent_payment_status, s.guest_name,
+                  stu.full_name AS student_full_name,
                   p.name AS property_name, p.id AS property_id, r.room_no,
                   s.lease_extension_status, s.lease_extension_requested_end::text,
                   s.lease_start::text, s.lease_end::text, s.monthly_rent::text,
                   s.advance_amount::text, s.deposit_amount::text, s.balance_remaining::text
            FROM public.student_dorm_reservations s
+           JOIN public.boarding_house_app_users stu ON stu.id = s.student_user_id
            JOIN public.landlord_rooms r ON r.id = s.room_id
            JOIN public.landlord_properties p ON p.id = r.property_id
            WHERE s.id = $1::uuid AND r.owner_user_id = $2::uuid
@@ -188,9 +193,37 @@ export async function PATCH(req: Request, context: Ctx) {
                SELECT id FROM public.landlord_tenant_leases
                WHERE student_reservation_id = $1::uuid
              )
-           )
-             AND status = 'Not Yet Paid'`,
+           )`,
           [id]
+        );
+
+        await client.query(
+          `DELETE FROM public.student_payment_records
+           WHERE reservation_id = $1::uuid
+             AND student_user_id = $2::uuid`,
+          [id, moveOutRow.student_user_id]
+        );
+
+        await client.query(
+          `DELETE FROM public.landlord_payments
+           WHERE tenant_lease_id IN (
+             SELECT id FROM public.landlord_tenant_leases
+             WHERE student_reservation_id = $1::uuid
+           )
+              OR (
+                tenant_lease_id IS NULL
+                AND room_id = $2::uuid
+                AND lower(trim(payer_name)) IN (
+                  lower(trim($3)),
+                  lower(trim($4))
+                )
+              )`,
+          [
+            id,
+            moveOutRow.room_id,
+            moveOutRow.guest_name,
+            moveOutRow.student_full_name,
+          ]
         );
 
         if (depositReleaseAmount !== null) {

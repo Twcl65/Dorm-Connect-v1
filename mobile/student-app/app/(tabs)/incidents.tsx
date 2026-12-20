@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { AppModal as Modal } from "@/components/keyboard-lift";
 import {
   ApiError,
   apiRequest,
@@ -55,6 +56,7 @@ export default function IncidentsTab() {
     { uri: string; fileName: string; mimeType: string }[]
   >([]);
   const [sendingReply, setSendingReply] = useState(false);
+  const [expandedPhoto, setExpandedPhoto] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -235,7 +237,9 @@ export default function IncidentsTab() {
                 {item.imageUrls.map((url) => {
                   const uri = resolveMediaUrl(url);
                   return uri ? (
-                    <Image key={url} source={{ uri }} style={styles.photo} />
+                    <Pressable key={url} onPress={() => setExpandedPhoto(uri)}>
+                      <Image source={{ uri }} style={styles.photo} />
+                    </Pressable>
                   ) : null;
                 })}
               </View>
@@ -264,11 +268,12 @@ export default function IncidentsTab() {
                     {message.imageUrls.map((url) => {
                       const uri = resolveMediaUrl(url);
                       return uri ? (
-                        <Image
+                        <Pressable
                           key={url}
-                          source={{ uri }}
-                          style={styles.photo}
-                        />
+                          onPress={() => setExpandedPhoto(uri)}
+                        >
+                          <Image source={{ uri }} style={styles.photo} />
+                        </Pressable>
                       ) : null;
                     })}
                   </View>
@@ -409,6 +414,29 @@ export default function IncidentsTab() {
           />
         </View>
       </KeyboardAwareModal>
+
+      <Modal
+        visible={expandedPhoto != null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setExpandedPhoto(null)}
+      >
+        <Pressable
+          style={styles.photoLightbox}
+          onPress={() => setExpandedPhoto(null)}
+          accessibilityRole="button"
+          accessibilityLabel="Close photo preview"
+        >
+          {expandedPhoto ? (
+            <Image
+              source={{ uri: expandedPhoto }}
+              style={styles.expandedPhoto}
+              resizeMode="contain"
+              accessibilityLabel="Expanded incident photo"
+            />
+          ) : null}
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -429,6 +457,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: "#f1f5f9",
   },
+  photoLightbox: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.94)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 16,
+  },
+  expandedPhoto: { width: "100%", height: "85%" },
   photoPreview: { flexDirection: "row", alignItems: "center", gap: 8 },
   replyBox: {
     marginTop: 10,

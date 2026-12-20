@@ -32,6 +32,7 @@ type Props = {
   monthOptions?: MonthOption[];
   onMonthChange?: (monthNumber: string) => void;
   selectedMonthValue?: string;
+  amountEditable?: boolean;
   onSuccess: () => void;
   onError: (message: string) => void;
 };
@@ -42,6 +43,7 @@ export function GcashPaymentForm({
   monthOptions,
   onMonthChange,
   selectedMonthValue,
+  amountEditable = true,
   onSuccess,
   onError,
 }: Props) {
@@ -234,6 +236,7 @@ export function GcashPaymentForm({
         value={amount}
         onChangeText={setAmount}
         placeholder="0.00"
+        editable={amountEditable}
       />
 
       <Text style={styles.label}>Receipt proof</Text>

@@ -59,6 +59,7 @@ export default function StudentIncidentsPage() {
   const [showReportDialog, setShowReportDialog] = useState(false);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [tenantReplyText, setTenantReplyText] = useState("");
   const [replyPhotoFiles, setReplyPhotoFiles] = useState<File[]>([]);
   const [submittingReply, setSubmittingReply] = useState(false);
@@ -506,11 +507,18 @@ export default function StudentIncidentsPage() {
                       {message.imageUrls.length > 0 && (
                         <div className="flex flex-wrap gap-2">
                           {message.imageUrls.map((url) => (
-                            <ProofMedia
+                            <button
                               key={url}
-                              url={url}
-                              className="max-h-40 max-w-[200px] rounded object-contain"
-                            />
+                              type="button"
+                              className="rounded border border-slate-200 bg-white p-1"
+                              onClick={() => setLightboxUrl(url)}
+                              aria-label="Expand incident photo"
+                            >
+                              <ProofMedia
+                                url={url}
+                                className="max-h-40 max-w-[200px] rounded object-contain"
+                              />
+                            </button>
                           ))}
                         </div>
                       )}
@@ -587,10 +595,17 @@ export default function StudentIncidentsPage() {
                         key={url}
                         className="overflow-hidden rounded-md border border-slate-200 bg-slate-50 p-1"
                       >
-                        <ProofMedia
-                          url={url}
-                          className="max-h-40 max-w-[200px] rounded object-contain"
-                        />
+                        <button
+                          type="button"
+                          className="block"
+                          onClick={() => setLightboxUrl(url)}
+                          aria-label="Expand incident photo"
+                        >
+                          <ProofMedia
+                            url={url}
+                            className="max-h-40 max-w-[200px] rounded object-contain"
+                          />
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -600,6 +615,30 @@ export default function StudentIncidentsPage() {
           </Card>
         </div>
       )}
+      {lightboxUrl ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Incident photo preview"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            className="absolute right-3 top-3 rounded-full bg-white/10 p-2 text-white"
+            onClick={() => setLightboxUrl(null)}
+            aria-label="Close photo preview"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="Expanded incident report photo"
+            className="max-h-[90vh] max-w-full object-contain"
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

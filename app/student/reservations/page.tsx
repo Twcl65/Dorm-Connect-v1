@@ -42,8 +42,10 @@ type Reservation = {
   monthlyRent: number;
   advanceAmount: number;
   depositAmount: number;
+  balanceRemaining: number;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
+  partnerName?: string | null;
   partnerGender?: "Male" | "Female" | "Other" | null;
   location: string;
   landlord: string;
@@ -1096,6 +1098,20 @@ export default function StudentReservationsPage() {
                         ? ` (${selectedReservation.leasePeriod})`
                         : ""}
                     </p>
+                    <p className="text-muted-foreground">
+                      Rental option:{" "}
+                      {selectedReservation.rentalType === "Whole room"
+                        ? "Whole room"
+                        : "Bedspace"}
+                    </p>
+                    {selectedReservation.rentalType === "Whole room" ? (
+                      <p className="text-muted-foreground">
+                        Partner:{" "}
+                        <span className="font-medium text-slate-900">
+                          {selectedReservation.partnerName || "Not provided"}
+                        </span>
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -1133,6 +1149,32 @@ export default function StudentReservationsPage() {
                     </li>
                     <li>Utilities may be billed separately per dorm policy.</li>
                   </ul>
+                </div>
+
+                <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                  <p className="text-[0.8rem] font-semibold text-slate-900">
+                    Your balances
+                  </p>
+                  <div className="mt-2 space-y-1">
+                    <p className="flex justify-between gap-3">
+                      <span>Remaining balance</span>
+                      <span className="font-semibold">
+                        ₱{selectedReservation.balanceRemaining.toLocaleString()}
+                      </span>
+                    </p>
+                    <p className="flex justify-between gap-3">
+                      <span>Advance payment</span>
+                      <span className="font-semibold">
+                        ₱{selectedReservation.advanceAmount.toLocaleString()}
+                      </span>
+                    </p>
+                    <p className="flex justify-between gap-3">
+                      <span>Security deposit</span>
+                      <span className="font-semibold">
+                        ₱{selectedReservation.depositAmount.toLocaleString()}
+                      </span>
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex flex-col justify-center rounded-md border border-slate-200 bg-white px-3 py-2 text-xs">

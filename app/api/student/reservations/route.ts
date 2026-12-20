@@ -60,7 +60,9 @@ export async function GET() {
       room_no: string;
       rental_type: string;
       beds_reserved: number;
+      partner_name: string | null;
       partner_gender: string | null;
+      balance_remaining: string;
       lease_start: string;
       lease_end: string;
       status: string;
@@ -94,7 +96,8 @@ export async function GET() {
       `SELECT s.id, p.name AS property_name, r.room_no,
               s.lease_start::text, s.lease_end::text, s.status,
               s.monthly_rent::text, s.advance_amount::text,
-              s.deposit_amount::text, s.rental_type, s.beds_reserved,
+              s.deposit_amount::text, s.balance_remaining::text,
+              s.rental_type, s.beds_reserved, s.partner_name,
               s.partner_gender,
               r.listing_location, p.address AS property_address, p.city AS property_city,
               u.full_name AS landlord_name,
@@ -175,8 +178,10 @@ export async function GET() {
         monthlyRent: Number(x.monthly_rent),
         advanceAmount: Number(x.advance_amount) || 0,
         depositAmount: Number(x.deposit_amount) || 0,
+        balanceRemaining: Number(x.balance_remaining) || 0,
         rentalType: x.rental_type,
         bedsReserved: x.beds_reserved,
+        partnerName: x.partner_name,
         partnerGender: x.partner_gender,
         location,
         landlord: x.landlord_name,
@@ -235,12 +240,15 @@ export async function POST(req: Request) {
       studentIdProofUrl?: string;
       reservationFee?: number;
       rentalType?: "Bedspace" | "Whole room";
+      partnerName?: string | null;
       partnerGender?: string | null;
     };
     const roomId = (body.roomId ?? "").trim();
     const rentalType = body.rentalType ?? "Bedspace";
     const partnerGender =
       typeof body.partnerGender === "string" ? body.partnerGender.trim() : "";
+    const partnerName =
+      typeof body.partnerName === "string" ? body.partnerName.trim() : "";
     const leaseStart = body.leaseStart;
     const leaseEnd = body.leaseEnd;
     if (
@@ -258,13 +266,13 @@ export async function POST(req: Request) {
       (body.partnerGender != null &&
         typeof body.partnerGender !== "string") ||
       (rentalType === "Whole room" &&
-        !["Male", "Female", "Other"].includes(partnerGender)) ||
+        (!partnerName || !["Male", "Female", "Other"].includes(partnerGender))) ||
       (partnerGender && !["Male", "Female", "Other"].includes(partnerGender))
     ) {
       return NextResponse.json(
         {
           error:
-            "Select your partner's gender when reserving a whole room.",
+            "Enter your partner's name and select their gender when reserving a whole room.",
         },
         { status: 400 }
       );
@@ -411,9 +419,9 @@ export async function POST(req: Request) {
           (student_user_id, room_id, guest_name, lease_start, lease_end, monthly_rent,
            status, notes, balance_remaining, contact_phone, emergency_contact_name,
            emergency_contact_phone, course, student_id_proof_url, reservation_fee,
-           rental_type, beds_reserved, partner_gender)
+           rental_type, beds_reserved, partner_gender, partner_name)
          VALUES ($1::uuid, $2::uuid, $3, $4::date, $5::date, $6, 'Pending', $7, $8,
-           $9, $10, $11, $12, $13, $14, $15, $16, $17)
+           $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
          RETURNING id`,
         [
           studentId,
@@ -433,6 +441,7 @@ export async function POST(req: Request) {
           rentalType,
           bedsReserved,
           rentalType === "Whole room" ? partnerGender : null,
+          rentalType === "Whole room" ? partnerName : null,
         ]
       );
       reservationId = rows[0]?.id;

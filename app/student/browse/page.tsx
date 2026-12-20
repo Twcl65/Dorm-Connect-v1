@@ -158,6 +158,7 @@ export default function StudentBrowseDormsPage() {
   const [termsLoading, setTermsLoading] = useState(false);
   const [reservationStep, setReservationStep] = useState<1 | 2 | 3>(1);
   const [rentalType, setRentalType] = useState<RentalType>("Bedspace");
+  const [partnerName, setPartnerName] = useState("");
   const [partnerGender, setPartnerGender] = useState("");
   const [moveInDate, setMoveInDate] = useState("");
   const [leaseEndDate, setLeaseEndDate] = useState("");
@@ -795,6 +796,7 @@ export default function StudentBrowseDormsPage() {
                               onClick={async () => {
                                 setSelectedDorm(dorm);
                                 setRentalType("Bedspace");
+                                setPartnerName("");
                                 setPartnerGender("");
                                 setSubmitError(null);
                                 setRoomsDialogPropertyId(null);
@@ -1233,6 +1235,7 @@ export default function StudentBrowseDormsPage() {
                         checked={rentalType === "Bedspace"}
                         onChange={() => {
                           setRentalType("Bedspace");
+                          setPartnerName("");
                           setPartnerGender("");
                         }}
                         disabled={(selectedDorm?.availableSlots ?? 0) < 1}
@@ -1273,6 +1276,21 @@ export default function StudentBrowseDormsPage() {
                   </div>
                   {rentalType === "Whole room" && (
                     <div className="space-y-1">
+                      <label
+                        htmlFor="partner-name"
+                        className="text-xs font-medium text-slate-800"
+                      >
+                        Partner&apos;s name <span className="text-red-600">*</span>
+                      </label>
+                      <Input
+                        id="partner-name"
+                        required
+                        aria-required="true"
+                        value={partnerName}
+                        onChange={(event) => setPartnerName(event.target.value)}
+                        className="h-9 text-sm"
+                        placeholder="Enter partner's name"
+                      />
                       <label
                         htmlFor="partner-gender"
                         className="text-xs font-medium text-slate-800"
@@ -1426,7 +1444,8 @@ export default function StudentBrowseDormsPage() {
                     (reservationStep === 1 && !canBook) ||
                     (reservationStep === 2 &&
                       (!selectedRentalTypeAvailable ||
-                        (rentalType === "Whole room" && !partnerGender)))
+                        (rentalType === "Whole room" &&
+                          (!partnerName.trim() || !partnerGender))))
                   }
                   onClick={() =>
                     setReservationStep(
@@ -1456,6 +1475,8 @@ export default function StudentBrowseDormsPage() {
                           leaseStart: moveInDate,
                           leaseEnd: leaseEndDate,
                           rentalType,
+                          partnerName:
+                            rentalType === "Whole room" ? partnerName.trim() : null,
                           partnerGender:
                             rentalType === "Whole room" ? partnerGender : null,
                         }),

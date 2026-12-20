@@ -283,9 +283,17 @@ export function ReservationDetailModal({
                               label: "Monthly rent",
                               value: `₱${reservation.monthlyRent.toLocaleString()}`,
                             },
-                            { label: "Landlord", value: reservation.landlord },
+                            {
+                              label: "Remaining balance",
+                              value: `₱${(reservation.balanceRemaining ?? 0).toLocaleString()}`,
+                            },
                           ],
                           [
+                            { label: "Advance balance", value: `₱${(reservation.advanceAmount ?? 0).toLocaleString()}` },
+                            { label: "Security deposit", value: `₱${(reservation.depositAmount ?? 0).toLocaleString()}` },
+                          ],
+                          [
+                            { label: "Landlord", value: reservation.landlord },
                             {
                               label: "Rental option",
                               value:
@@ -303,10 +311,14 @@ export function ReservationDetailModal({
                     ...(reservation.rentalType === "Whole room"
                       ? [
                           [
-                          {
-                            label: "Partner's gender",
-                            value: reservation.partnerGender ?? "Not provided",
-                          },
+                            {
+                              label: "Partner's name",
+                              value: reservation.partnerName ?? "Not provided",
+                            },
+                            {
+                              label: "Partner's gender",
+                              value: reservation.partnerGender ?? "Not provided",
+                            },
                           ],
                         ]
                       : []),
@@ -433,6 +445,7 @@ export function ReservationDetailModal({
               gcashQrCodeUrl: reservation.gcashQrCodeUrl,
               description: "Initial reservation payment (GCash)",
             }}
+            amountEditable={false}
             onSuccess={() => {
               setPayOpen(false);
               onChanged();

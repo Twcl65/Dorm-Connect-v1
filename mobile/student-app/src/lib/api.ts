@@ -250,8 +250,10 @@ export type StudentReservation = {
   monthlyRent: number;
   advanceAmount?: number;
   depositAmount?: number;
+  balanceRemaining?: number;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
+  partnerName?: string | null;
   partnerGender?: "Male" | "Female" | "Other" | null;
   location: string;
   landlord: string;
@@ -536,6 +538,7 @@ export type LandlordReservation = {
   emergencyContactPhone?: string;
   rentalType?: "Bedspace" | "Whole room";
   bedsReserved?: number;
+  partnerName?: string;
   partnerGender?: "Male" | "Female" | "Other";
   rentPaymentStatus?: string;
   advanceAmount?: number;

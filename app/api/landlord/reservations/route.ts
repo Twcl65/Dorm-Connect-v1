@@ -105,6 +105,7 @@ export async function GET() {
       course: string | null;
       rental_type: string;
       beds_reserved: number;
+      partner_name: string | null;
       partner_gender: string | null;
       monthly_rent: string;
       father_name: string | null;
@@ -132,7 +133,7 @@ export async function GET() {
               s.move_out_date::text AS move_out_date,
               stu.student_id, stu.course, stu.father_name, stu.mother_name,
               stu.location AS student_location,
-              s.rental_type, s.beds_reserved, s.partner_gender,
+              s.rental_type, s.beds_reserved, s.partner_name, s.partner_gender,
               s.monthly_rent::text,
               COALESCE(NULLIF(trim(stu.contact_phone), ''),
                        NULLIF(trim(s.contact_phone), '')) AS contact_phone,
@@ -210,6 +211,7 @@ export async function GET() {
           studentLocation: s.student_location ?? undefined,
           rentalType: s.rental_type,
           bedsReserved: s.beds_reserved,
+          partnerName: s.partner_name ?? undefined,
           partnerGender: s.partner_gender ?? undefined,
           monthlyRent: Number(s.monthly_rent),
           emergencyContactName: s.emergency_contact_name ?? undefined,

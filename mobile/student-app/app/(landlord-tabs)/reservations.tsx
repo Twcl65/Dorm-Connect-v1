@@ -540,9 +540,14 @@ export default function LandlordReservationsScreen() {
               </Text>
               <Text style={styles.meta}>{item.leasePeriod}</Text>
               {item.rentalType === "Whole room" ? (
-                <Text style={styles.meta}>
-                  Partner&apos;s gender: {item.partnerGender ?? "Not provided"}
-                </Text>
+                <>
+                  <Text style={styles.meta}>
+                    Partner&apos;s name: {item.partnerName || "Not provided"}
+                  </Text>
+                  <Text style={styles.meta}>
+                    Partner&apos;s gender: {item.partnerGender ?? "Not provided"}
+                  </Text>
+                </>
               ) : null}
               {item.reservationStatus === "Pending" ? (
                 <Text style={styles.meta}>
